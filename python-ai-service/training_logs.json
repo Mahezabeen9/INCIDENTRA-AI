@@ -1,0 +1,429 @@
+﻿[
+    {
+        "id":  1,
+        "application":  "payment-service",
+        "level":  "ERROR",
+        "message":  "Payment transaction failed",
+        "timestamp":  "2026-11-23T18:52:00.504903"
+    },
+    {
+        "id":  2,
+        "application":  "payment-service",
+        "level":  "CRITICAL",
+        "message":  "Database connection failed repeatedly",
+        "timestamp":  "2026-11-23T19:32:51.12933"
+    },
+    {
+        "id":  3,
+        "application":  "inventory-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:43:18.550104"
+    },
+    {
+        "id":  4,
+        "application":  "inventory-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:44:33.368607"
+    },
+    {
+        "id":  5,
+        "application":  "inventory-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:44:34.325533"
+    },
+    {
+        "id":  6,
+        "application":  "inventory-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:44:57.509449"
+    },
+    {
+        "id":  7,
+        "application":  "inventory-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:45:01.106941"
+    },
+    {
+        "id":  8,
+        "application":  "checkout-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:47:37.065827"
+    },
+    {
+        "id":  9,
+        "application":  "checkout-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:47:41.610345"
+    },
+    {
+        "id":  10,
+        "application":  "checkout-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:47:42.622283"
+    },
+    {
+        "id":  11,
+        "application":  "checkout-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:47:43.75911"
+    },
+    {
+        "id":  12,
+        "application":  "checkout-service",
+        "level":  "ERROR",
+        "message":  "Database connection timeout",
+        "timestamp":  "2026-11-23T19:47:44.724608"
+    },
+    {
+        "id":  13,
+        "application":  "Payment-Service",
+        "level":  "CRITICAL",
+        "message":  "database connection failed repeatedly",
+        "timestamp":  "2026-11-28T02:47:03.825392"
+    },
+    {
+        "id":  14,
+        "application":  "Payment-Service",
+        "level":  "CRITICAL",
+        "message":  "database connection failed repeatedly",
+        "timestamp":  "2026-11-28T02:48:17.200393"
+    },
+    {
+        "id":  15,
+        "application":  "CVR-CampusConnect",
+        "level":  "ERROR",
+        "message":  "Attendance database connection timeout",
+        "timestamp":  "2026-11-30T22:41:07.779936"
+    },
+    {
+        "id":  16,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:45:11.855363"
+    },
+    {
+        "id":  17,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:45:11.856361"
+    },
+    {
+        "id":  18,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:23.804445"
+    },
+    {
+        "id":  19,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:24.51931"
+    },
+    {
+        "id":  20,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:24.734184"
+    },
+    {
+        "id":  21,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:45:26.530656"
+    },
+    {
+        "id":  22,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:45:26.530656"
+    },
+    {
+        "id":  23,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:27.703038"
+    },
+    {
+        "id":  24,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:28.373697"
+    },
+    {
+        "id":  25,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:45:28.603296"
+    },
+    {
+        "id":  26,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:46:24.946371"
+    },
+    {
+        "id":  27,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:47:47.015969"
+    },
+    {
+        "id":  28,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:48.140933"
+    },
+    {
+        "id":  29,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:48.691742"
+    },
+    {
+        "id":  30,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:48.900285"
+    },
+    {
+        "id":  31,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:49.089197"
+    },
+    {
+        "id":  32,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:49.328046"
+    },
+    {
+        "id":  33,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:47:49.553884"
+    },
+    {
+        "id":  34,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed My Profile module",
+        "timestamp":  "2026-11-30T22:47:51.547071"
+    },
+    {
+        "id":  35,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed My Profile module",
+        "timestamp":  "2026-11-30T22:47:51.93846"
+    },
+    {
+        "id":  36,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Help module",
+        "timestamp":  "2026-11-30T22:47:54.904043"
+    },
+    {
+        "id":  37,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student signed out",
+        "timestamp":  "2026-11-30T22:47:55.952"
+    },
+    {
+        "id":  38,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:48:26.665304"
+    },
+    {
+        "id":  39,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:48:42.106606"
+    },
+    {
+        "id":  40,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:48:43.897309"
+    },
+    {
+        "id":  41,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed My Profile module",
+        "timestamp":  "2026-11-30T22:48:47.615857"
+    },
+    {
+        "id":  42,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed My Profile module",
+        "timestamp":  "2026-11-30T22:48:48.537712"
+    },
+    {
+        "id":  43,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:51:43.605244"
+    },
+    {
+        "id":  44,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:51:45.255751"
+    },
+    {
+        "id":  45,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:51:46.185752"
+    },
+    {
+        "id":  46,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:51:47.517856"
+    },
+    {
+        "id":  47,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:54:39.832163"
+    },
+    {
+        "id":  48,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:54:39.843708"
+    },
+    {
+        "id":  49,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:54:40.852402"
+    },
+    {
+        "id":  50,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:54:40.856897"
+    },
+    {
+        "id":  51,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student dashboard accessed",
+        "timestamp":  "2026-11-30T22:55:21.248126"
+    },
+    {
+        "id":  52,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed My Profile module",
+        "timestamp":  "2026-11-30T22:55:23.323411"
+    },
+    {
+        "id":  53,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Attendance module",
+        "timestamp":  "2026-11-30T22:55:41.794877"
+    },
+    {
+        "id":  54,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Fee Management module",
+        "timestamp":  "2026-11-30T22:55:43.370829"
+    },
+    {
+        "id":  55,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Examinations module",
+        "timestamp":  "2026-11-30T22:55:44.496014"
+    },
+    {
+        "id":  56,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Library module",
+        "timestamp":  "2026-11-30T22:55:45.614406"
+    },
+    {
+        "id":  57,
+        "application":  "CVR-CampusConnect",
+        "level":  "ERROR",
+        "message":  "Attendance database connection timeout",
+        "timestamp":  "2026-11-30T22:59:54.461719"
+    },
+    {
+        "id":  58,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Examinations module",
+        "timestamp":  "2026-11-30T23:31:07.867375"
+    },
+    {
+        "id":  59,
+        "application":  "CVR-CampusConnect",
+        "level":  "INFO",
+        "message":  "Student accessed Fee Management module",
+        "timestamp":  "2026-11-30T23:31:08.781125"
+    },
+    {
+        "id":  60,
+        "application":  "CVR-CampusConnect",
+        "level":  "ERROR",
+        "message":  "Payment database connection timeout",
+        "timestamp":  "2026-11-30T23:56:20.676984"
+    },
+    {
+        "id":  61,
+        "application":  "CVR-CampusConnect",
+        "level":  "CRITICAL",
+        "message":  "CampusConnect server down",
+        "timestamp":  "2026-11-30T23:56:43.521856"
+    }
+]

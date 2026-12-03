@@ -1,0 +1,1990 @@
+﻿import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react'
+import { motion } from 'framer-motion'
+
+const AnomalyDetectionPage = lazy(() => import('./AnomalyDetection'))
+const FailurePredictionPage = lazy(() => import('./FailurePrediction'))
+const AIInvestigationPage = lazy(() => import('./AIInvestigation'))
+const IncidentsPage = lazy(() => import('./IncidentsPage'))
+const AnalyticsPage = lazy(() => import('./AnalyticsPage'))
+const SeverityClassificationPage = lazy(() => import('./SeverityClassification'))
+
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronDown,
+  Cloud,
+  Database,
+  Download,
+  FileText,
+  Gauge,
+  LayoutDashboard,
+  LifeBuoy,
+  Menu,
+  MoreHorizontal,
+  Network,
+  Plus,
+  Radio,
+  RefreshCw,
+  Search,
+  Server,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  TrendingUp,
+  X,
+  Zap,
+} from 'lucide-react'
+
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts'
+
+import { parseBackendDate, formatDateTime } from './utils/dateTime'
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+
+const navigation = [
+  {
+    heading: 'MONITORING',
+    items: [
+      { label: 'Overview', icon: LayoutDashboard },
+      { label: 'Applications', icon: Network },
+      { label: 'Live Logs', icon: Terminal },
+    ],
+  },
+  {
+    heading: 'INTELLIGENCE',
+    items: [
+      { label: 'Anomaly Detection', icon: Activity },
+      { label: 'Failure Prediction', icon: TrendingUp },
+      { label: 'AI Investigation', icon: BrainCircuit },
+      { label: 'Severity Classification', icon: ShieldAlert },
+    ],
+  },
+  {
+    heading: 'MANAGEMENT',
+    items: [
+      { label: 'Incidents', icon: ShieldAlert },
+      { label: 'Analytics', icon: Gauge },
+    ],
+  },
+]
+
+async function fetchApi(path) {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 10000)
+
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      throw new Error(`${path} returned HTTP ${response.status}`)
+    }
+
+    return await response.json()
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
+function getRows(data) {
+  if (Array.isArray(data)) return data
+
+  const rows =
+    data?.content ||
+    data?.logs ||
+    data?.data ||
+    data?.incidents
+
+  return Array.isArray(rows) ? rows : []
+}
+
+function normalizeLog(log, index) {
+  return {
+    id: log.id ?? `LOG-${index + 1}`,
+    application:
+      log.application ?? log.applicationName ?? 'Unknown application',
+    level: String(log.level ?? 'INFO').toUpperCase(),
+    message: log.message ?? log.description ?? '',
+    timestamp: log.timestamp ?? log.createdAt ?? null,
+  }
+}
+
+function getIncidentStatus(status) {
+  return String(status || 'OPEN').toUpperCase()
+}
+
+function formatIncidentTime(value) {
+  if (!value) return 'â€”'
+
+  const date = parseBackendDate(value)
+
+  if (Number.isNaN(date.getTime())) return String(value)
+
+  const difference = Math.max(0, Date.now() - date.getTime())
+  const minutes = Math.floor(difference / 60000)
+
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes} min ago`
+
+  const hours = Math.floor(minutes / 60)
+
+  if (hours < 24) return `${hours} hr ago`
+
+  return `${Math.floor(hours / 24)} days ago`
+}
+
+function buildActivityData(logs, range) {
+  const now = Date.now()
+
+  const settings = {
+    '1 hour': { duration: 60 * 60 * 1000, buckets: 12 },
+    '24 hours': { duration: 24 * 60 * 60 * 1000, buckets: 12 },
+    '7 days': { duration: 7 * 24 * 60 * 60 * 1000, buckets: 7 },
+  }
+
+  const { duration, buckets } = settings[range] || settings['24 hours']
+  const interval = duration / buckets
+
+  const result = Array.from({ length: buckets }, (_, index) => {
+    const time = now - duration + index * interval
+
+    return {
+      start: time,
+      time:
+        range === '7 days'
+          ? new Date(time).toLocaleDateString([], {
+              weekday: 'short',
+            })
+          : new Date(time).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+      logs: 0,
+      errors: 0,
+    }
+  })
+
+  logs.forEach((log) => {
+    if (!log.timestamp) return
+
+    const timestamp = parseBackendDate(log.timestamp)?.getTime() ?? 0
+
+    if (!Number.isFinite(timestamp)) return
+    if (timestamp < now - duration || timestamp > now) return
+
+    const index = Math.min(
+      buckets - 1,
+      Math.floor((timestamp - (now - duration)) / interval),
+    )
+
+    result[index].logs += 1
+
+    if (['ERROR', 'CRITICAL', 'FATAL'].includes(log.level)) {
+      result[index].errors += 1
+    }
+  })
+
+  return result
+}
+
+function MetricCard({
+  title,
+  value,
+  icon: Icon,
+  color,
+  description,
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="metric-card"
+    >
+      <div className="metric-top">
+        <div className={`metric-icon ${color}`}>
+          <Icon size={19} />
+        </div>
+        <button className="icon-button">
+          <MoreHorizontal size={19} />
+        </button>
+      </div>
+
+      <p className="metric-title">{title}</p>
+
+      <div className="metric-value-row">
+        <h2>{value}</h2>
+      </div>
+
+      <p className="metric-description">{description}</p>
+    </motion.div>
+  )
+}
+
+function SectionTitle({ title, subtitle, action }) {
+  return (
+    <div className="section-title">
+      <div>
+        <h3>{title}</h3>
+        <p>{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
+
+function CustomTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+
+  return (
+    <div className="chart-tooltip">
+      <p>{label}</p>
+      {payload.map((item) => (
+        <div key={item.dataKey}>
+          <span style={{ background: item.color }} />
+          {item.name}: <strong>{item.value}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* LIVE LOGS PAGE                                                              */
+/* -------------------------------------------------------------------------- */
+
+function LiveLogsPage() {
+  const [logs, setLogs] = useState([])
+  const [totalLogs, setTotalLogs] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [source, setSource] = useState('unavailable')
+  const [query, setQuery] = useState('')
+  const [levelFilter, setLevelFilter] = useState('ALL')
+  const [appFilter, setAppFilter] = useState('ALL')
+  const [expandedLog, setExpandedLog] = useState(null)
+  const [lastUpdated, setLastUpdated] = useState(null)
+
+  const loadLogs = useCallback(async () => {
+    try {
+      const [data, countData] = await Promise.all([
+        fetchApi('/api/logs'),
+        fetchApi('/api/logs/count'),
+      ])
+
+      const rows = getRows(data)
+
+      const normalizedLogs = rows
+        .map(normalizeLog)
+        .sort(
+          (a, b) =>
+            (parseBackendDate(b.timestamp)?.getTime() ?? 0) - (parseBackendDate(a.timestamp)?.getTime() ?? 0),
+        )
+
+      setLogs(normalizedLogs)
+      setTotalLogs(Number(countData?.total) || 0)
+
+      setSource('backend')
+      setError('')
+      setLastUpdated(new Date())
+    } catch (err) {
+      setSource('unavailable')
+      setError(err.message || 'Unable to reach the backend')
+      setLastUpdated(new Date())
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const initialTimer = window.setTimeout(loadLogs, 0)
+    const refreshTimer = window.setInterval(loadLogs, 15000)
+
+    return () => {
+      window.clearTimeout(initialTimer)
+      window.clearInterval(refreshTimer)
+    }
+  }, [loadLogs])
+
+  const applications = [
+    ...new Set(logs.map((log) => log.application).filter(Boolean)),
+  ]
+
+  const filteredLogs = logs.filter((log) => {
+    const text =
+      `${log.id} ${log.application} ${log.message} ${log.level}`.toLowerCase()
+
+    return (
+      text.includes(query.toLowerCase()) &&
+      (levelFilter === 'ALL' || log.level === levelFilter) &&
+      (appFilter === 'ALL' || log.application === appFilter)
+    )
+  })
+
+  const countLevel = (level) =>
+    logs.filter((log) => log.level === level).length
+
+  const errorCount =
+    countLevel('ERROR') +
+    countLevel('CRITICAL') +
+    countLevel('FATAL')
+
+  const warningCount =
+    countLevel('WARN') +
+    countLevel('WARNING')
+
+  const infoCount = countLevel('INFO')
+
+  const formatTime = (value) => {
+    if (!value) return 'â€”'
+
+    const date = parseBackendDate(value)
+
+    return Number.isNaN(date.getTime())
+      ? String(value)
+      : formatDateTime(value)
+  }
+
+  const downloadCsv = () => {
+    if (!filteredLogs.length) return
+
+    const escapeCsvCell = (value) => {
+      let text = String(value ?? '')
+
+      if (/^[=+\-@\t\r]/.test(text)) {
+        text = `'${text}`
+      }
+
+      return `"${text.replaceAll('"', '""')}"`
+    }
+
+    const rows = [
+      ['ID', 'Application', 'Level', 'Message', 'Timestamp'],
+      ...filteredLogs.map((log) => [
+        log.id,
+        log.application,
+        log.level,
+        log.message,
+        log.timestamp,
+      ]),
+    ]
+
+    const csv = rows
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\n')
+
+    const blob = new Blob(['\uFEFF', csv], {
+      type: 'text/csv;charset=utf-8;',
+    })
+
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+
+    anchor.href = url
+    anchor.download = 'incidentra-logs.csv'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  return (
+    <div className="dashboard-container logs-page">
+      <div className="welcome-section">
+        <div>
+          <div className="welcome-label">
+            <Terminal size={14} /> OBSERVABILITY / LOG STREAM
+          </div>
+
+          <h1>
+            Live <span>Logs</span>
+          </h1>
+
+          <p>
+            Monitor application events, investigate errors and track activity
+            across connected services.
+          </p>
+        </div>
+
+        <div className="welcome-actions">
+          <button className="secondary-button" onClick={loadLogs}>
+            <RefreshCw size={15} /> Refresh
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={downloadCsv}
+            disabled={!filteredLogs.length}
+          >
+            <Download size={15} /> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="logs-summary">
+        <div className="logs-stat">
+          <span>TOTAL EVENTS</span>
+          <strong>{totalLogs.toLocaleString()}</strong>
+          <small>Complete database records</small>
+        </div>
+
+        <div className="logs-stat error">
+          <span>ERROR / CRITICAL</span>
+          <strong>{errorCount}</strong>
+          <small>Among loaded records</small>
+        </div>
+
+        <div className="logs-stat warn">
+          <span>WARNINGS</span>
+          <strong>{warningCount}</strong>
+          <small>Among loaded records</small>
+        </div>
+
+        <div className="logs-stat info">
+          <span>INFO EVENTS</span>
+          <strong>{infoCount}</strong>
+          <small>Among loaded records</small>
+        </div>
+      </div>
+
+      <section className="panel logs-panel">
+        <SectionTitle
+          title="Application log stream"
+          subtitle="Latest events retrieved from the logging API."
+          action={
+            <span
+              className={`logs-source ${
+                source === 'unavailable' ? 'unavailable' : ''
+              }`}
+            >
+              <span className="live-dot" />
+              {source === 'backend'
+                ? 'BACKEND CONNECTED'
+                : 'BACKEND UNAVAILABLE'}
+            </span>
+          }
+        />
+
+        {error && source === 'unavailable' && (
+          <div className="logs-alert">
+            Backend connection unavailable: {error}.
+          </div>
+        )}
+
+        <div className="logs-toolbar">
+          <div className="logs-search">
+            <Search size={17} />
+
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search messages, applications or IDs..."
+            />
+          </div>
+
+          <select
+            className="logs-select"
+            value={levelFilter}
+            onChange={(e) => setLevelFilter(e.target.value)}
+          >
+            {[
+              'ALL',
+              'CRITICAL',
+              'ERROR',
+              'WARN',
+              'WARNING',
+              'INFO',
+              'DEBUG',
+            ].map((level) => (
+              <option key={level} value={level}>
+                {level === 'ALL' ? 'All severity levels' : level}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="logs-select"
+            value={appFilter}
+            onChange={(e) => setAppFilter(e.target.value)}
+          >
+            <option value="ALL">All applications</option>
+
+            {applications.map((app) => (
+              <option key={app} value={app}>
+                {app}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="logs-table-wrap">
+          <table className="logs-table">
+            <thead>
+              <tr>
+                <th>SEVERITY</th>
+                <th>APPLICATION</th>
+                <th>EVENT MESSAGE</th>
+                <th>TIMESTAMP</th>
+                <th>EVENT ID</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredLogs.map((log) => (
+                <tr key={log.id}>
+                  <td>
+                    <span className={`log-level ${log.level.toLowerCase()}`}>
+                      {log.level}
+                    </span>
+                  </td>
+
+                  <td className="log-app-cell">{log.application}</td>
+
+                  <td className="log-message-cell">
+                    <div className="log-message">{log.message}</div>
+
+                    <button
+                      className="log-expand"
+                      onClick={() =>
+                        setExpandedLog(
+                          expandedLog === log.id ? null : log.id,
+                        )
+                      }
+                    >
+                      {expandedLog === log.id
+                        ? 'Hide event details'
+                        : 'View event details'}
+                    </button>
+
+                    {expandedLog === log.id && (
+                      <div className="log-detail">
+                        <strong>Event details</strong>
+                        <span>Event ID: {log.id}</span>
+                        <span>Application: {log.application}</span>
+                        <span>Severity: {log.level}</span>
+                        <span>Timestamp: {formatTime(log.timestamp)}</span>
+                        <span>Message: {log.message}</span>
+                      </div>
+                    )}
+                  </td>
+
+                  <td className="log-time-cell">
+                    {formatTime(log.timestamp)}
+                  </td>
+
+                  <td className="log-id-cell">#{log.id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {!loading && filteredLogs.length === 0 && (
+            <div className="logs-empty">
+              {logs.length === 0
+                ? 'No log events are currently available from the backend.'
+                : 'No events match your search or selected filters.'}
+            </div>
+          )}
+
+          {loading && (
+            <div className="logs-empty">
+              Loading application events...
+            </div>
+          )}
+        </div>
+
+        <div className="logs-foot">
+          <span>
+            Showing {filteredLogs.length} of {logs.length} loaded records
+            ({totalLogs.toLocaleString()} total database events)
+          </span>
+
+          <span>Auto-refresh: 15 seconds</span>
+
+          <span>
+            Last updated:{' '}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
+          </span>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* APPLICATION REGISTRY                                                        */
+/* -------------------------------------------------------------------------- */
+
+function ApplicationsPage() {
+  const [apps, setApps] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [lastUpdated, setLastUpdated] = useState(null)
+
+  const loadApplications = useCallback(async () => {
+    try {
+      const data = await fetchApi('/api/logs')
+      const rows = getRows(data).map(normalizeLog)
+
+      const grouped = new Map()
+
+      rows.forEach((log) => {
+        const name = log.application || 'Unknown application'
+
+        if (!grouped.has(name)) {
+          grouped.set(name, {
+            name,
+            total: 0,
+            critical: 0,
+            errors: 0,
+            warnings: 0,
+            info: 0,
+            latest: null,
+            latestTimestamp: 0,
+          })
+        }
+
+        const app = grouped.get(name)
+
+        app.total += 1
+
+        if (app.level === 'CRITICAL' || log.level === 'CRITICAL') {
+          app.critical += 1
+        } else if (log.level === 'ERROR') {
+          app.errors += 1
+        } else if (['WARN', 'WARNING'].includes(log.level)) {
+          app.warnings += 1
+        } else if (log.level === 'INFO') {
+          app.info += 1
+        }
+
+        const timestamp = new Date(log.timestamp || 0).getTime()
+
+        if (Number.isFinite(timestamp) && timestamp >= app.latestTimestamp) {
+          app.latestTimestamp = timestamp
+          app.latest = log
+        }
+      })
+
+      const discoveredApps = [...grouped.values()]
+        .map((app) => {
+          let status = 'Observed'
+
+          if (app.critical > 0) {
+            status = 'Critical'
+          } else if (app.errors > 0) {
+            status = 'Degraded'
+          } else if (app.warnings > 0) {
+            status = 'Warning'
+          }
+
+          return {
+            ...app,
+            status,
+          }
+        })
+        .sort((a, b) => b.total - a.total)
+
+      setApps(discoveredApps)
+      setError('')
+      setLastUpdated(new Date())
+    } catch (err) {
+      setApps([])
+      setError(err.message || 'Unable to retrieve application data')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const initialTimer = window.setTimeout(loadApplications, 0)
+    const refreshTimer = window.setInterval(loadApplications, 15000)
+
+    return () => {
+      window.clearTimeout(initialTimer)
+      window.clearInterval(refreshTimer)
+    }
+  }, [loadApplications])
+
+  const filteredApps = apps.filter((app) => {
+    const matchesQuery = app.name
+      .toLowerCase()
+      .includes(query.toLowerCase())
+
+    const matchesStatus =
+      statusFilter === 'ALL' || app.status === statusFilter
+
+    return matchesQuery && matchesStatus
+  })
+
+  const critical = apps.filter((app) => app.status === 'Critical').length
+  const degraded = apps.filter((app) => app.status === 'Degraded').length
+  const warning = apps.filter((app) => app.status === 'Warning').length
+  const observed = apps.filter((app) => app.status === 'Observed').length
+
+  const formatTime = (value) => {
+    if (!value) return 'â€”'
+
+    const date = parseBackendDate(value)
+
+    return Number.isNaN(date.getTime())
+      ? String(value)
+      : formatDateTime(value)
+  }
+
+  return (
+    <div className="dashboard-container applications-page">
+      <div className="welcome-section">
+        <div>
+          <div className="welcome-label">
+            <Network size={14} /> APPLICATION MONITORING
+          </div>
+
+          <h1>
+            Application <span>Registry</span>
+          </h1>
+
+          <p>
+            Discover applications and monitor their activity through
+            connected application logs.
+          </p>
+        </div>
+
+        <div className="welcome-actions">
+          <button className="secondary-button" onClick={loadApplications}>
+            <RefreshCw size={15} /> Refresh registry
+          </button>
+        </div>
+      </div>
+
+      <div className="apps-summary">
+        <div className="apps-summary-card">
+          <span>DISCOVERED APPLICATIONS</span>
+          <strong>{apps.length}</strong>
+          <small>Identified from backend logs</small>
+        </div>
+
+        <div className="apps-summary-card critical">
+          <span>CRITICAL</span>
+          <strong>{critical}</strong>
+          <small>Critical events recorded</small>
+        </div>
+
+        <div className="apps-summary-card degraded">
+          <span>DEGRADED</span>
+          <strong>{degraded}</strong>
+          <small>Applications with errors</small>
+        </div>
+
+        <div className="apps-summary-card warning">
+          <span>WARNING / OBSERVED</span>
+          <strong>{warning + observed}</strong>
+          <small>Other discovered applications</small>
+        </div>
+      </div>
+
+      <section className="panel apps-panel">
+        <SectionTitle
+          title="Discovered applications"
+          subtitle="Application information derived from actual backend log events."
+          action={
+            <span className="apps-note">
+              <span className="live-dot" /> LIVE API DATA
+            </span>
+          }
+        />
+
+        {error && (
+          <div className="logs-alert">
+            Unable to load applications: {error}
+          </div>
+        )}
+
+        <div className="apps-toolbar">
+          <div className="apps-search">
+            <Search size={17} />
+
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search discovered applications..."
+            />
+          </div>
+
+          <select
+            className="apps-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="ALL">All statuses</option>
+            <option value="Critical">Critical</option>
+            <option value="Degraded">Degraded</option>
+            <option value="Warning">Warning</option>
+            <option value="Observed">Observed</option>
+          </select>
+        </div>
+
+        <div className="apps-table-wrap">
+          <table className="apps-table">
+            <thead>
+              <tr>
+                <th>APPLICATION</th>
+                <th>STATUS</th>
+                <th>TOTAL EVENTS</th>
+                <th>CRITICAL</th>
+                <th>ERRORS</th>
+                <th>WARNINGS</th>
+                <th>LAST EVENT</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredApps.map((app) => (
+                <tr key={app.name}>
+                  <td>
+                    <div className="app-name-cell">
+                      <div className="app-avatar">
+                        <Server size={17} />
+                      </div>
+
+                      <div>
+                        <strong>{app.name}</strong>
+                        <small>Discovered through logs</small>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span className={`app-state ${app.status.toLowerCase()}`}>
+                      {app.status}
+                    </span>
+                  </td>
+
+                  <td className="app-number">{app.total}</td>
+                  <td className="app-number critical-text">
+                    {app.critical}
+                  </td>
+                  <td className="app-number error-text">
+                    {app.errors}
+                  </td>
+                  <td className="app-number warning-text">
+                    {app.warnings}
+                  </td>
+
+                  <td className="app-time">
+                    {formatTime(app.latest?.timestamp)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {!loading && filteredApps.length === 0 && (
+            <div className="empty-apps">
+              {apps.length === 0
+                ? 'No applications have been discovered in the available logs.'
+                : 'No applications match your search or selected filter.'}
+            </div>
+          )}
+
+          {loading && (
+            <div className="empty-apps">
+              Discovering applications from backend logs...
+            </div>
+          )}
+        </div>
+
+        <div className="logs-foot">
+          <span>
+            Showing {filteredApps.length} of {apps.length} applications
+          </span>
+
+          <span>Auto-refresh: 15 seconds</span>
+
+          <span>
+            Last updated:{' '}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
+          </span>
+        </div>
+      </section>
+
+      <div className="apps-information">
+        <AlertTriangle size={16} />
+
+        <p>
+          Application discovery is based on recorded log events. Health score,
+          uptime, latency and error-rate measurements are not displayed because
+          no verified monitoring metrics are currently available.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* COMING SOON PAGE                                                            */
+/* -------------------------------------------------------------------------- */
+
+function ComingSoonPage({ page }) {
+  return (
+    <div className="dashboard-container">
+      <section className="panel" style={{ padding: '40px' }}>
+        <div className="welcome-label">
+          <Sparkles size={14} /> INCIDENTRA AI
+        </div>
+
+        <h1>
+          {page} <span>Module</span>
+        </h1>
+
+        <p>This module is currently under development.</p>
+      </section>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* MAIN APPLICATION                                                            */
+/* -------------------------------------------------------------------------- */
+
+function App() {
+  const [activePage, setActivePage] = useState('Overview')
+  const [timeRange, setTimeRange] = useState('24 hours')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+
+  const [overview, setOverview] = useState({
+    loading: true,
+    backend: null,
+    logs: [],
+    incidents: [],
+    totalLogs: 0,
+    totalIncidents: 0,
+    ai: null,
+    errors: [],
+    lastUpdated: null,
+  })
+
+  const loadOverview = useCallback(async () => {
+    const endpoints = [
+      { key: 'backend', path: '/api/health' },
+      { key: 'logs', path: '/api/logs' },
+      { key: 'incidents', path: '/api/incidents' },
+      { key: 'logCount', path: '/api/logs/count' },
+      { key: 'incidentCount', path: '/api/incidents/count' },
+      { key: 'ai', path: '/api/ai/health' },
+    ]
+
+    const results = await Promise.allSettled(
+      endpoints.map((endpoint) => fetchApi(endpoint.path)),
+    )
+
+    const next = {
+      loading: false,
+      backend: null,
+      logs: [],
+      incidents: [],
+      totalLogs: 0,
+      totalIncidents: 0,
+      ai: null,
+      errors: [],
+      lastUpdated: new Date(),
+    }
+
+    results.forEach((result, index) => {
+      const endpoint = endpoints[index]
+
+      if (result.status === 'rejected') {
+        next.errors.push({
+          key: endpoint.key,
+          message: result.reason?.message || 'Request failed',
+        })
+        return
+      }
+
+      const data = result.value
+
+      if (endpoint.key === 'logs') {
+        next.logs = getRows(data).map(normalizeLog)
+      } else if (endpoint.key === 'incidents') {
+        next.incidents = getRows(data)
+      } else if (endpoint.key === 'logCount') {
+        next.totalLogs = Number(data?.total) || 0
+      } else if (endpoint.key === 'incidentCount') {
+        next.totalIncidents = Number(data?.total) || 0
+      } else {
+        next[endpoint.key] = data
+      }
+    })
+
+    setOverview(next)
+  }, [])
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(loadOverview, 0)
+    const timer = window.setInterval(loadOverview, 15000)
+
+    return () => {
+      window.clearTimeout(initialLoad)
+      window.clearInterval(timer)
+    }
+  }, [loadOverview])
+
+  const handleNavigation = (page) => {
+    setActivePage(page)
+    setSidebarOpen(false)
+  }
+
+  const activeIncidents = overview.incidents.filter((incident) =>
+    ['OPEN', 'INVESTIGATING'].includes(
+      getIncidentStatus(incident.status),
+    ),
+  )
+
+  const applicationNames = [
+    ...new Set(
+      overview.logs
+        .map((log) => log.application)
+        .filter((name) => name && name !== 'Unknown application'),
+    ),
+  ].sort()
+
+  const recentIncidents = [...overview.incidents]
+    .sort(
+      (a, b) =>
+        (parseBackendDate(b.createdAt || b.updatedAt)?.getTime() ?? 0) - (parseBackendDate(a.createdAt || a.updatedAt)?.getTime() ?? 0),
+    )
+    .slice(0, 5)
+
+  const chartData = buildActivityData(overview.logs, timeRange)
+
+  const backendRunning =
+    String(overview.backend?.status || '').toUpperCase() === 'RUNNING'
+
+  const aiRunning =
+    String(overview.ai?.status || '').toUpperCase() === 'RUNNING'
+
+  const generativeAiAvailable =
+    overview.ai?.generative_ai?.available === true &&
+    overview.ai?.generative_ai?.model_installed === true
+
+  const criticalLogs = overview.logs.filter((log) =>
+    ['CRITICAL', 'FATAL'].includes(log.level),
+  ).length
+
+  const errorLogs = overview.logs.filter(
+    (log) => log.level === 'ERROR',
+  ).length
+
+  const hasAttention =
+    activeIncidents.length > 0 ||
+    criticalLogs > 0 ||
+    errorLogs > 0 ||
+    overview.errors.length > 0
+
+  const systemStatus = overview.loading
+    ? 'Connecting to services'
+    : !backendRunning
+      ? 'Backend unavailable'
+      : hasAttention
+        ? 'Attention required'
+        : 'Systems operational'
+
+  const systemStatusColor =
+    systemStatus === 'Systems operational'
+      ? 'green'
+      : systemStatus === 'Connecting to services'
+        ? 'yellow'
+        : 'red'
+
+  /* ---------------------------------------------------------------------- */
+  /* OVERVIEW REPORT EXPORT                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  const exportOverviewReport = () => {
+    const report = {
+      platform: 'INCIDENTRA AI',
+      generatedAt: new Date().toISOString(),
+
+      backend: overview.backend,
+      ai: overview.ai,
+
+      // Actual complete database totals from count endpoints.
+      totalLogs: overview.totalLogs,
+      totalIncidents: overview.totalIncidents,
+
+      // These values describe the records currently loaded in the UI.
+      loadedLogs: overview.logs.length,
+      loadedIncidents: overview.incidents.length,
+
+      discoveredApplications: applicationNames,
+
+      activeIncidents: activeIncidents.length,
+      recentIncidents,
+
+      endpointErrors: overview.errors,
+    }
+
+    const blob = new Blob([JSON.stringify(report, null, 2)], {
+      type: 'application/json',
+    })
+
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+
+    anchor.href = url
+    anchor.download = 'incidentra-overview-report.json'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  return (
+    <div className="app-shell">
+      {/* SIDEBAR */}
+
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-symbol">
+            <ShieldCheck size={25} />
+          </div>
+
+          <div>
+            <h1>INCIDENTRA<span> AI</span></h1>
+            <p>INTELLIGENCE PLATFORM</p>
+          </div>
+
+          <button
+            className="mobile-close"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="workspace">
+          <div className="workspace-avatar">N</div>
+          <div className="workspace-info">
+            <span>Workspace</span>
+            <strong>Nexus Technologies</strong>
+          </div>
+          <ChevronDown size={16} />
+        </div>
+
+        <nav className="navigation">
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.heading}>
+              <p className="nav-heading">{group.heading}</p>
+
+              {group.items.map((item) => {
+                const Icon = item.icon
+
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => handleNavigation(item.label)}
+                    className={`nav-item ${
+                      activePage === item.label ? 'active' : ''
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+
+                    {item.label === 'Incidents' &&
+                      activeIncidents.length > 0 && (
+                        <span className="nav-badge">
+                          {activeIncidents.length}
+                        </span>
+                      )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="ai-status-card">
+            <div className="ai-status-heading">
+              <Sparkles size={17} />
+              <span>AI ENGINE</span>
+              <span className="live-dot" />
+            </div>
+
+            <h4>
+              {overview.loading
+                ? 'Checking AI Service'
+                : aiRunning
+                  ? 'Intelligence Online'
+                  : 'AI Service Unavailable'}
+            </h4>
+
+            <p>
+              {aiRunning
+                ? 'Python AI service is responding.'
+                : 'AI service connection has not been confirmed.'}
+            </p>
+
+            <div className="ai-status-footer">
+              <span>
+                {overview.ai?.generative_ai?.model || 'Generative AI'}
+              </span>
+              <span>
+                {generativeAiAvailable ? 'Connected' : 'Not confirmed'}
+              </span>
+            </div>
+          </div>
+
+          <button
+            className={`nav-item ${
+              activePage === 'Settings' ? 'active' : ''
+            }`}
+            onClick={() => handleNavigation('Settings')}
+          >
+            <Settings size={18} />
+            <span>Settings</span>
+          </button>
+
+          <button className="nav-item">
+            <LifeBuoy size={18} />
+            <span>Help & Support</span>
+          </button>
+
+          <div className="profile">
+            <div className="profile-avatar">AD</div>
+            <div className="profile-info">
+              <strong>Admin User</strong>
+              <span>Administrator</span>
+            </div>
+            <MoreHorizontal size={19} />
+          </div>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <div
+          className="sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* MAIN CONTENT */}
+
+      <main className="main-content">
+        {/* TOPBAR */}
+
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              className="mobile-menu"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu size={22} />
+            </button>
+
+            <div className="breadcrumb">
+              <span>Workspace</span>
+              <span className="breadcrumb-divider">/</span>
+              <strong>{activePage}</strong>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <div className="search-box">
+              <Search size={17} />
+              <input
+                placeholder="Search anything..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <kbd>âŒ˜ K</kbd>
+            </div>
+
+            <div className={`system-status ${systemStatusColor}`}>
+              <span className="live-dot" />
+              {systemStatus}
+            </div>
+
+            <button
+              className="notification-button"
+              onClick={() => setNotificationsOpen(!notificationsOpen)}
+            >
+              <Bell size={19} />
+              <span />
+            </button>
+
+            {notificationsOpen && (
+              <div className="notification-panel">
+                <strong>Notifications</strong>
+
+                {activeIncidents.length > 0 ? (
+                  <p>
+                    {activeIncidents.length} active incident(s) require
+                    attention.
+                  </p>
+                ) : (
+                  <p>No active incidents reported by the API.</p>
+                )}
+
+                <p>
+                  AI service: {aiRunning ? 'Available' : 'Not confirmed'}.
+                </p>
+
+                {overview.errors.length > 0 && (
+                  <p>
+                    {overview.errors.length} API endpoint(s) unavailable.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* PAGE CONTENT */}
+
+        <Suspense
+          fallback={
+            <div
+              style={{
+                padding: '40px',
+                textAlign: 'center',
+                color: '#94a3b8',
+              }}
+            >
+              Loading module...
+            </div>
+          }
+        >
+          {activePage === 'Overview' ? (
+            <div className="dashboard-container">
+              <div className="welcome-section">
+                <div>
+                  <div className="welcome-label">
+                    <Sparkles size={14} />
+                    AI-POWERED OBSERVABILITY
+                  </div>
+
+                  <h1>
+                    Command <span>Center</span>
+                  </h1>
+
+                  <p>
+                    Your application intelligence, monitoring and incident
+                    operations at a glance.
+                  </p>
+                </div>
+
+                <div className="welcome-actions">
+                  <button
+                    className="secondary-button"
+                    onClick={exportOverviewReport}
+                  >
+                    <Download size={16} />
+                    Export Report
+                  </button>
+
+                  <button
+                    className="primary-button"
+                    onClick={() => handleNavigation('Applications')}
+                  >
+                    <Plus size={17} />
+                    Applications
+                  </button>
+                </div>
+              </div>
+
+              {/* SYSTEM OVERVIEW */}
+
+              <div className="overview-banner">
+                <div className="overview-main-icon">
+                  {backendRunning ? (
+                    <ShieldCheck size={24} />
+                  ) : (
+                    <ShieldAlert size={24} />
+                  )}
+                </div>
+
+                <div className="overview-banner-text">
+                  <span>GLOBAL SYSTEM HEALTH</span>
+                  <h3>{systemStatus}</h3>
+                  <p>
+                    {overview.loading
+                      ? 'Checking backend and AI service availability.'
+                      : backendRunning
+                        ? 'Backend health endpoint responded successfully.'
+                        : 'Backend health could not be confirmed.'}
+                  </p>
+                </div>
+
+                <div className="overview-stat">
+                  <span>BACKEND</span>
+                  <strong>{backendRunning ? 'ONLINE' : 'OFFLINE'}</strong>
+                </div>
+
+                <div className="overview-stat">
+                  <span>AI SERVICE</span>
+                  <strong>{aiRunning ? 'ONLINE' : 'UNKNOWN'}</strong>
+                </div>
+
+                <div className="overview-stat">
+                  <span>LAST CHECK</span>
+                  <strong>
+                    {overview.lastUpdated
+                      ? overview.lastUpdated.toLocaleTimeString()
+                      : 'â€”'}
+                  </strong>
+                </div>
+
+                <div className="overview-live">
+                  <span className="live-dot" />
+                  LIVE
+                </div>
+              </div>
+
+              {/* API ERRORS */}
+
+              {overview.errors.length > 0 && (
+                <div className="logs-alert" style={{ margin: '14px 0' }}>
+                  Some API endpoints could not be loaded:{' '}
+                  {overview.errors.map((item) => item.key).join(', ')}.
+                  Overview figures may be incomplete.
+                </div>
+              )}
+
+              {/* METRICS */}
+
+              <div className="section-heading">
+                <div>
+                  <h3>Platform Overview</h3>
+                  <p>Live metrics returned by your backend services.</p>
+                </div>
+
+                <button className="filter-button" onClick={loadOverview}>
+                  <RefreshCw size={15} />
+                  Refresh data
+                </button>
+              </div>
+
+              <div className="metrics-grid">
+                <MetricCard
+                  title="Discovered Applications"
+                  value={
+                    overview.loading ? 'â€”' : applicationNames.length
+                  }
+                  icon={Network}
+                  color="violet"
+                  description="Distinct applications found in loaded logs"
+                />
+
+                <MetricCard
+                  title="Total Log Events"
+                  value={
+                    overview.loading
+                      ? 'â€”'
+                      : overview.totalLogs.toLocaleString()
+                  }
+                  icon={FileText}
+                  color="cyan"
+                  description="Complete database records"
+                />
+
+                <MetricCard
+                  title="Active Incidents"
+                  value={
+                    overview.loading ? 'â€”' : activeIncidents.length
+                  }
+                  icon={AlertCircle}
+                  color="red"
+                  description="OPEN and INVESTIGATING incidents in loaded records"
+                />
+
+                <MetricCard
+                  title="Predicted Failure Risk"
+                  value="Not assessed"
+                  icon={BrainCircuit}
+                  color="green"
+                  description="No aggregate risk score available yet"
+                />
+              </div>
+
+              {/* CHARTS */}
+
+              <div className="charts-grid">
+                <section className="panel activity-panel">
+                  <SectionTitle
+                    title="Application Activity"
+                    subtitle="Log volume and error events grouped by timestamp."
+                    action={
+                      <div className="range-selector">
+                        {['1 hour', '24 hours', '7 days'].map((range) => (
+                          <button
+                            key={range}
+                            className={
+                              timeRange === range ? 'selected' : ''
+                            }
+                            onClick={() => setTimeRange(range)}
+                          >
+                            {range}
+                          </button>
+                        ))}
+                      </div>
+                    }
+                  />
+
+                  <div className="chart-legend">
+                    <span>
+                      <i className="legend-violet" /> Total Logs
+                    </span>
+                    <span>
+                      <i className="legend-cyan" /> Error Events
+                    </span>
+                  </div>
+
+                  <div className="activity-chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartData}>
+                        <defs>
+                          <linearGradient
+                            id="logsGradient"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="0%"
+                              stopColor="#9165ff"
+                              stopOpacity={0.3}
+                            />
+                            <stop
+                              offset="95%"
+                              stopColor="#9165ff"
+                              stopOpacity={0}
+                            />
+                          </linearGradient>
+
+                          <linearGradient
+                            id="errorsGradient"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="0%"
+                              stopColor="#27d7e8"
+                              stopOpacity={0.2}
+                            />
+                            <stop
+                              offset="95%"
+                              stopColor="#27d7e8"
+                              stopOpacity={0}
+                            />
+                          </linearGradient>
+                        </defs>
+
+                        <CartesianGrid
+                          stroke="#25283b"
+                          strokeDasharray="4 5"
+                          vertical={false}
+                        />
+
+                        <XAxis
+                          dataKey="time"
+                          stroke="#777c91"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11 }}
+                        />
+
+                        <YAxis
+                          stroke="#777c91"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11 }}
+                        />
+
+                        <Tooltip content={<CustomTooltip />} />
+
+                        <Area
+                          type="monotone"
+                          dataKey="logs"
+                          name="Total Logs"
+                          stroke="#9165ff"
+                          strokeWidth={2.5}
+                          fill="url(#logsGradient)"
+                        />
+
+                        <Area
+                          type="monotone"
+                          dataKey="errors"
+                          name="Error Events"
+                          stroke="#27d7e8"
+                          strokeWidth={2}
+                          fill="url(#errorsGradient)"
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="chart-footer">
+                    <span>
+                      <Radio size={14} /> Backend log activity
+                    </span>
+                    <span>
+                      {overview.logs.length} loaded records
+                    </span>
+                  </div>
+                </section>
+
+                {/* APPLICATION HEALTH */}
+
+                <section className="panel health-panel">
+                  <SectionTitle
+                    title="Application Health"
+                    subtitle="Applications discovered from backend log records."
+                    action={
+                      <button className="icon-button" onClick={loadOverview}>
+                        <RefreshCw size={17} />
+                      </button>
+                    }
+                  />
+
+                  <div className="health-score">
+                    <div className="health-score-ring">
+                      <div>
+                        <strong>{applicationNames.length}</strong>
+                        <span>DISCOVERED</span>
+                      </div>
+                    </div>
+
+                    <div className="health-score-description">
+                      <span className="health-positive">
+                        <CheckCircle2 size={15} />
+                        Application discovery
+                      </span>
+                      <p>
+                        These applications were identified from actual log
+                        records. Individual health scores are not available.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="health-divider" />
+
+                  <div className="application-list">
+                    {applicationNames.slice(0, 5).map((name) => {
+                      const appLogs = overview.logs.filter(
+                        (log) => log.application === name,
+                      )
+
+                      const hasCritical = appLogs.some((log) =>
+                        ['CRITICAL', 'FATAL'].includes(log.level),
+                      )
+
+                      const hasErrors = appLogs.some(
+                        (log) => log.level === 'ERROR',
+                      )
+
+                      const status = hasCritical
+                        ? 'Critical events detected'
+                        : hasErrors
+                          ? 'Errors detected'
+                          : 'No errors in loaded logs'
+
+                      const color = hasCritical
+                        ? 'red'
+                        : hasErrors
+                          ? 'yellow'
+                          : 'green'
+
+                      return (
+                        <div className="application-row" key={name}>
+                          <div className="application-icon">
+                            <Server size={17} />
+                          </div>
+
+                          <div className="application-details">
+                            <strong>{name}</strong>
+                            <span>
+                              <i className={`status-dot ${color}`} />
+                              {status}
+                            </span>
+                          </div>
+
+                          <div className="application-health">
+                            <strong>{appLogs.length} logs</strong>
+                            <div className="health-bar">
+                              <span
+                                className={color}
+                                style={{
+                                  width: `${
+                                    appLogs.length > 0 ? 100 : 0
+                                  }%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                    {!overview.loading && applicationNames.length === 0 && (
+                      <p className="logs-empty">
+                        No applications found in the loaded log records.
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    className="view-all-button"
+                    onClick={() => handleNavigation('Applications')}
+                  >
+                    View all applications
+                    <ArrowUpRight size={15} />
+                  </button>
+                </section>
+              </div>
+
+              {/* LOWER GRID */}
+
+              <div className="lower-grid">
+                <section className="panel incidents-panel">
+                  <SectionTitle
+                    title="Recent Incidents"
+                    subtitle="Latest incidents returned by the incident API."
+                    action={
+                      <button
+                        className="text-button"
+                        onClick={() => handleNavigation('Incidents')}
+                      >
+                        View all <ArrowUpRight size={15} />
+                      </button>
+                    }
+                  />
+
+                  <div className="incident-table-wrapper">
+                    <table className="incident-table">
+                      <thead>
+                        <tr>
+                          <th>INCIDENT</th>
+                          <th>APPLICATION</th>
+                          <th>SEVERITY</th>
+                          <th>TIME</th>
+                          <th>STATUS</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {recentIncidents.map((incident) => {
+                          const severity = String(
+                            incident.severity || 'UNKNOWN',
+                          ).toLowerCase()
+
+                          const status = getIncidentStatus(incident.status)
+
+                          return (
+                            <tr key={incident.id}>
+                              <td>
+                                <div className="incident-title">
+                                  <strong>
+                                    {incident.title || 'Untitled incident'}
+                                  </strong>
+                                  <span>INC-{incident.id}</span>
+                                </div>
+                              </td>
+
+                              <td>
+                                {incident.application || 'Unknown'}
+                              </td>
+
+                              <td>
+                                <span className={`severity ${severity}`}>
+                                  {incident.severity || 'Unknown'}
+                                </span>
+                              </td>
+
+                              <td>
+                                {formatIncidentTime(
+                                  incident.createdAt || incident.updatedAt,
+                                )}
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`incident-status ${status.toLowerCase()}`}
+                                >
+                                  {status.replaceAll('_', ' ')}
+                                </span>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+
+                    {!overview.loading && recentIncidents.length === 0 && (
+                      <div className="logs-empty">
+                        No incidents returned by the backend.
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* AI INTELLIGENCE */}
+
+                <section className="panel intelligence-panel">
+                  <SectionTitle
+                    title="AI Intelligence"
+                    subtitle="Live status reported by the AI service."
+                    action={<Sparkles size={18} className="sparkle-icon" />}
+                  />
+
+                  <div className="intelligence-feature">
+                    <div className="intelligence-icon">
+                      <BrainCircuit size={21} />
+                    </div>
+
+                    <div>
+                      <strong>Python AI Service</strong>
+                      <span>AI API availability</span>
+                    </div>
+
+                    <span
+                      className={`engine-status ${
+                        aiRunning ? '' : 'unavailable'
+                      }`}
+                    >
+                      {overview.loading
+                        ? 'CHECKING'
+                        : aiRunning
+                          ? 'ONLINE'
+                          : 'OFFLINE'}
+                    </span>
+                  </div>
+
+                  <div className="intelligence-feature">
+                    <div className="intelligence-icon cyan-bg">
+                      <Activity size={21} />
+                    </div>
+
+                    <div>
+                      <strong>Generative AI</strong>
+                      <span>
+                        {overview.ai?.generative_ai?.model || 'Model status'}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`engine-status ${
+                        generativeAiAvailable ? '' : 'unavailable'
+                      }`}
+                    >
+                      {generativeAiAvailable ? 'ONLINE' : 'UNKNOWN'}
+                    </span>
+                  </div>
+
+                  <div className="intelligence-feature">
+                    <div className="intelligence-icon green-bg">
+                      <Database size={21} />
+                    </div>
+
+                    <div>
+                      <strong>Knowledge Base</strong>
+                      <span>
+                        {overview.ai?.knowledge_base?.documents ?? 'â€”'} documents
+                      </span>
+                    </div>
+
+                    <span
+                      className={`engine-status ${
+                        overview.ai?.knowledge_base?.available
+                          ? ''
+                          : 'unavailable'
+                      }`}
+                    >
+                      {overview.ai?.knowledge_base?.available
+                        ? 'READY'
+                        : 'UNKNOWN'}
+                    </span>
+                  </div>
+
+                  <div className="intelligence-footer">
+                    <Zap size={15} />
+                    Model health is reported separately by the AI API.
+                  </div>
+                </section>
+              </div>
+
+              {/* FOOTER */}
+
+              <footer className="dashboard-footer">
+                <span>Â© 2026 INCIDENTRA AI. All rights reserved.</span>
+
+                <div>
+                  <span>
+                    <Database size={13} /> Infrastructure monitoring
+                  </span>
+                  <span>
+                    <Cloud size={13} /> Development environment
+                  </span>
+                </div>
+              </footer>
+            </div>
+          ) : activePage === 'Applications' ? (
+            <ApplicationsPage />
+          ) : activePage === 'Live Logs' ? (
+            <LiveLogsPage />
+          ) : activePage === 'Anomaly Detection' ? (
+            <AnomalyDetectionPage />
+          ) : activePage === 'Failure Prediction' ? (
+            <FailurePredictionPage />
+          ) : activePage === 'Severity Classification' ? (
+            <SeverityClassificationPage />
+          ) : activePage === 'AI Investigation' ? (
+            <AIInvestigationPage />
+          ) : activePage === 'Incidents' ? (
+            <IncidentsPage />
+          ) : activePage === 'Analytics' ? (
+            <AnalyticsPage />
+          ) : (
+            <ComingSoonPage page={activePage} />
+          )}
+        </Suspense>
+      </main>
+    </div>
+  )
+}
+
+export default App
+
+

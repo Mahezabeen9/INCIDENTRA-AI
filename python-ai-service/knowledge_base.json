@@ -1,0 +1,97 @@
+[
+  {
+    "id": 1,
+    "title": "Database Connection Timeout",
+    "category": "Database",
+    "problem": "The application cannot establish a connection with the database within the expected time.",
+    "causes": [
+      "Database server is unavailable",
+      "Too many active database connections",
+      "Network connectivity problems",
+      "Incorrect database configuration"
+    ],
+    "solutions": [
+      "Verify that the database server is running",
+      "Check database connection settings",
+      "Inspect active database connections",
+      "Review network connectivity",
+      "Restart the database service if necessary"
+    ]
+  },
+  {
+    "id": 2,
+    "title": "Payment Service Failure",
+    "category": "Payment",
+    "problem": "The payment service fails while processing customer transactions.",
+    "causes": [
+      "Payment gateway unavailable",
+      "Network timeout",
+      "Invalid payment credentials",
+      "Payment service overload"
+    ],
+    "solutions": [
+      "Check payment gateway availability",
+      "Verify API credentials",
+      "Inspect payment service logs",
+      "Check network connectivity",
+      "Monitor service response times"
+    ]
+  },
+  {
+    "id": 3,
+    "title": "Repeated Application Errors",
+    "category": "Application",
+    "problem": "An application generates repeated ERROR or CRITICAL logs.",
+    "causes": [
+      "Application code defects",
+      "Database connectivity problems",
+      "Insufficient system resources",
+      "External service failures"
+    ],
+    "solutions": [
+      "Inspect recent application logs",
+      "Identify repeated error messages",
+      "Check dependent services",
+      "Monitor CPU and memory usage",
+      "Investigate critical errors immediately"
+    ]
+  },
+  {
+    "id": 4,
+    "title": "Unauthorized Access",
+    "category": "Security",
+    "problem": "An unauthorized user or process attempts to access a protected application resource.",
+    "causes": [
+      "Invalid authentication credentials",
+      "Compromised user accounts",
+      "Incorrect access permissions",
+      "Suspicious login activity"
+    ],
+    "solutions": [
+      "Review authentication logs",
+      "Verify user permissions",
+      "Investigate suspicious login attempts",
+      "Reset compromised credentials",
+      "Follow the organization's security incident procedure"
+    ]
+  },
+  {
+    "id": 5,
+    "title": "Application Server Down",
+    "category": "Infrastructure",
+    "problem": "The application server becomes unavailable and cannot process incoming requests.",
+    "causes": [
+      "Server resource exhaustion",
+      "Application process crash",
+      "Infrastructure failure",
+      "Network connectivity problems"
+    ],
+    "solutions": [
+      "Check server availability",
+      "Inspect application startup logs",
+      "Review CPU and memory usage",
+      "Check network connectivity",
+      "Restart the application after identifying the cause"
+    ]
+  }
+]
