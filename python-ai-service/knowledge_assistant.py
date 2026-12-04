@@ -3,6 +3,7 @@ import logging
 import threading
 
 import requests
+from ai_provider import generate_text, get_provider_status
 
 
 logger = logging.getLogger("incidentra.knowledge")
@@ -491,48 +492,12 @@ def generate_answer(question, retrieved_knowledge):
 
     try:
 
-        response = _session.post(
-            OLLAMA_URL,
-
-            json={
-                "model": MODEL_NAME,
-                "prompt": prompt,
-                "stream": False,
-
-                "options": {
-                    "temperature": 0.2,
-                    "num_predict": 1200
-                }
-            },
-
-            timeout=REQUEST_TIMEOUT
+        answer = generate_text(
+            prompt,
+            timeout=REQUEST_TIMEOUT,
+            temperature=0.2,
+            max_tokens=1200
         )
-
-        response.raise_for_status()
-
-        result = response.json()
-
-        if not isinstance(result, dict):
-
-            raise ValueError(
-                "AI service returned an invalid response structure."
-            )
-
-        if result.get("error"):
-
-            raise ValueError(
-                "AI model reported a generation error."
-            )
-
-        answer = result.get("response")
-
-        if not isinstance(answer, str):
-
-            raise ValueError(
-                "AI response does not contain a valid answer."
-            )
-
-        answer = answer.strip()
 
         if len(answer) < MIN_ANSWER_LENGTH:
 
@@ -550,7 +515,7 @@ def generate_answer(question, retrieved_knowledge):
 
         logger.info(
             "Knowledge answer generated successfully using %s.",
-            MODEL_NAME
+            get_provider_status()["model"]
         )
 
         return build_response(
@@ -558,7 +523,7 @@ def generate_answer(question, retrieved_knowledge):
             answer,
             "SUCCESS",
             sources=sources,
-            model=MODEL_NAME
+            model=get_provider_status()["model"]
         )
 
     # -------------------------------------------------
@@ -660,12 +625,13 @@ def generate_answer(question, retrieved_knowledge):
 
 def get_status():
 
+    provider_status = get_provider_status()
+
     return {
         "service": "INCIDENTRA AI Knowledge Assistant",
-        "model": MODEL_NAME,
-        "ollama_url_configured": bool(OLLAMA_URL),
+        "provider": provider_status["provider"],
+        "model": provider_status["model"],
+        "provider_available": provider_status["available"],
         "request_timeout": REQUEST_TIMEOUT,
-        "is_configured": bool(
-            MODEL_NAME and OLLAMA_URL
-        )
+        "is_configured": provider_status["available"]
     }

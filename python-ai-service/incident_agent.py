@@ -4,6 +4,7 @@ import logging
 import threading
 
 import requests
+from ai_provider import generate_text, get_provider_status
 
 from fastapi import APIRouter, HTTPException
 from pydantic import (
@@ -23,19 +24,15 @@ logger = logging.getLogger("incidentra.investigation")
 # CONFIGURATION
 # =====================================================
 
-OLLAMA_URL = os.getenv(
-    "OLLAMA_URL",
-    "http://localhost:11434/api/generate"
-).strip()
-
-MODEL_NAME = os.getenv(
-    "OLLAMA_MODEL",
-    "qwen2.5:3b"
-).strip()
+PROVIDER_STATUS = get_provider_status()
+AI_PROVIDER = PROVIDER_STATUS.get("provider", "unknown")
 
 try:
     REQUEST_TIMEOUT = float(
-        os.getenv("OLLAMA_TIMEOUT", "240")
+        os.getenv(
+            "AI_REQUEST_TIMEOUT",
+            os.getenv("OLLAMA_TIMEOUT", "240")
+        )
     )
 
     if REQUEST_TIMEOUT <= 0:
@@ -43,34 +40,47 @@ try:
 
 except ValueError as error:
     raise RuntimeError(
-        f"Invalid OLLAMA_TIMEOUT configuration: {error}"
+        f"Invalid AI_REQUEST_TIMEOUT configuration: {error}"
     ) from error
 
 
-if not OLLAMA_URL.startswith(("http://", "https://")):
+if AI_PROVIDER == "gemini":
+
+    if not PROVIDER_STATUS.get("available"):
+        raise RuntimeError(
+            "Gemini is selected but its API key is unavailable."
+        )
+
+elif AI_PROVIDER == "ollama":
+
+    OLLAMA_URL = os.getenv(
+        "OLLAMA_URL",
+        "http://localhost:11434/api/generate"
+    ).strip()
+
+    MODEL_NAME = os.getenv(
+        "OLLAMA_MODEL",
+        "qwen2.5:3b"
+    ).strip()
+
+    if not OLLAMA_URL.startswith(("http://", "https://")):
+        raise RuntimeError("Invalid OLLAMA_URL configuration.")
+
+    if not MODEL_NAME:
+        raise RuntimeError("OLLAMA_MODEL cannot be empty.")
+
+else:
     raise RuntimeError(
-        "OLLAMA_URL must be a valid HTTP or HTTPS URL."
+        f"Unsupported AI provider: {AI_PROVIDER}"
     )
-
-if not MODEL_NAME:
-    raise RuntimeError(
-        "OLLAMA_MODEL cannot be empty."
-    )
-
-
-VALID_SEVERITIES = {
-    "LOW",
-    "MEDIUM",
-    "HIGH",
-    "CRITICAL"
-}
-
+# =====================================================
+# VALIDATION LIMITS
+# =====================================================
+VALID_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
 MAX_APPLICATION_LENGTH = 150
 MAX_ERROR_LENGTH = 5000
 MIN_REPORT_LENGTH = 100
 MAX_REPORT_LENGTH = 30000
-
-
 # =====================================================
 # HTTP SESSION
 # =====================================================
@@ -161,29 +171,45 @@ class IncidentRequest(BaseModel):
 # SEVERITY EXTRACTION
 # =====================================================
 
+# =====================================================
+# SEVERITY EXTRACTION
+# =====================================================
+
 def extract_severity(report):
 
-    if not isinstance(report, str):
+    if not isinstance(report, str) or not report.strip():
         return "UNKNOWN"
 
+    # Remove Markdown bold and italic formatting.
+    normalized_report = re.sub(
+        r"\*{1,3}|_{1,3}",
+        "",
+        report
+    )
+
+    # Match explicit severity assessment labels.
     patterns = [
-        r"determined\s+severity\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL)",
-        r"severity\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL)"
+        r"^\s*(?:[-*]\s*)?tentative\s+assessment\s*:\s*(LOW|MEDIUM|HIGH|CRITICAL)\b",
+        r"^\s*(?:[-*]\s*)?determined\s+severity\s*:\s*(LOW|MEDIUM|HIGH|CRITICAL)\b",
+        r"^\s*(?:[-*]\s*)?recorded\s+severity\s*:\s*(LOW|MEDIUM|HIGH|CRITICAL)\b",
+        r"^\s*(?:[-*]\s*)?severity\s*:\s*(LOW|MEDIUM|HIGH|CRITICAL)\b"
     ]
 
     for pattern in patterns:
 
         match = re.search(
             pattern,
-            report,
-            re.IGNORECASE
+            normalized_report,
+            re.IGNORECASE | re.MULTILINE
         )
 
         if match:
-            return match.group(1).upper()
+            severity = match.group(1).upper()
+
+            if severity in VALID_SEVERITIES:
+                return severity
 
     return "UNKNOWN"
-
 
 # =====================================================
 # REPORT VALIDATION
@@ -476,43 +502,15 @@ def investigate_incident(
 
     try:
 
-        response = _session.post(
-            OLLAMA_URL,
-
-            json={
-                "model": MODEL_NAME,
-                "prompt": prompt,
-                "stream": False,
-
-                "options": {
-                    "temperature": 0.2,
-                    "num_predict": 1800
-                }
-            },
-
-            timeout=REQUEST_TIMEOUT
+        generated_text = generate_text(
+            prompt,
+            timeout=REQUEST_TIMEOUT,
+            temperature=0.2,
+            max_tokens=1800
         )
 
-        response.raise_for_status()
-
-        result = response.json()
-
-        if not isinstance(result, dict):
-            raise ValueError(
-                "AI service returned an invalid response structure."
-            )
-
-        if result.get("error"):
-            raise ValueError(
-                "AI model reported an investigation error."
-            )
-
-        # -------------------------------------------------
-        # REPORT VALIDATION
-        # -------------------------------------------------
-
         agent_report = validate_investigation_report(
-            result.get("response")
+            generated_text
         )
 
         # -------------------------------------------------
@@ -554,7 +552,7 @@ def investigate_incident(
 
             "agent_report": agent_report,
 
-            "model": MODEL_NAME,
+            "model": get_provider_status()["model"],
 
             "investigation_type": "GENERATIVE_AI",
 

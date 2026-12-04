@@ -1,3 +1,4 @@
+import { authFetch } from './api'
 
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -67,7 +68,7 @@ export default function FailurePredictionPage() {
     setError('')
 
     try {
-      const logsResponse = await fetch(`${API_BASE}/api/logs`)
+      const logsResponse = await authFetch(`${API_BASE}/api/logs`)
 
       if (!logsResponse.ok) {
         throw new Error(`Logs API returned HTTP ${logsResponse.status}`)
@@ -86,7 +87,7 @@ export default function FailurePredictionPage() {
       const results = await Promise.all(
         applications.map(async application => {
           try {
-            const response = await fetch(
+            const response = await authFetch(
               `${API_BASE}/api/ai/predict/${encodeURIComponent(application)}`
             )
 

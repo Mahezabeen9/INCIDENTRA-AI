@@ -1,4 +1,5 @@
-﻿
+import { authFetch } from './api'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
@@ -76,8 +77,8 @@ function AnalyticsPage() {
     setIncidentError('')
 
     const [logsResult, incidentsResult] = await Promise.allSettled([
-      fetch(`${API_BASE}/api/logs`),
-      fetch(`${API_BASE}/api/incidents`),
+      authFetch(`${API_BASE}/api/logs?page=0&size=200`),
+authFetch(`${API_BASE}/api/incidents?page=0&size=200`),
     ])
 
     if (logsResult.status === 'fulfilled') {
@@ -638,14 +639,14 @@ function AnalyticsPage() {
           </div>
 
           <div>
-            <p className="text-xs text-slate-400">Open incidents</p>
+          
+           <p className="text-xs text-slate-400">Active incidents</p>
 
-            <p className="mt-2 text-2xl font-bold text-rose-400">
-              {stats.openIncidents}
-            </p>
-          </div>
-
-          <div>
+<p className="mt-2 text-2xl font-bold text-rose-400">
+  {stats.openIncidents + incidents.filter(
+    item => getStatus(item) === 'INVESTIGATING'
+  ).length}
+</p>
             <p className="text-xs text-slate-400">Resolved incidents</p>
 
             <p className="mt-2 text-2xl font-bold text-emerald-400">

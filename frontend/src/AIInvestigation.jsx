@@ -1,3 +1,4 @@
+import { authFetch } from './api'
 import { useCallback, useEffect, useState } from 'react'
 import {
   BrainCircuit,
@@ -43,7 +44,7 @@ export default function AIInvestigationPage() {
     setError('')
 
     try {
-      const response = await fetch(`${API_BASE}/api/incidents`)
+      const response = await authFetch(`${API_BASE}/api/incidents`)
 
       if (!response.ok) {
         throw new Error(`Incidents API returned HTTP ${response.status}`)
@@ -85,7 +86,7 @@ export default function AIInvestigationPage() {
     )
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE}/api/incidents/${incident.id}/investigate`,
         { method: 'POST' }
       )
@@ -110,7 +111,7 @@ export default function AIInvestigationPage() {
 
       await loadIncidents()
 
-      const updated = await fetch(
+      const updated = await authFetch(
         `${API_BASE}/api/incidents/${incident.id}`
       )
 

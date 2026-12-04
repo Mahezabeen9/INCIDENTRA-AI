@@ -1,4 +1,4 @@
-﻿import {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -30,6 +30,7 @@ import {
   Gauge,
   LayoutDashboard,
   LifeBuoy,
+  LogOut,
   Menu,
   MoreHorizontal,
   Network,
@@ -95,7 +96,12 @@ async function fetchApi(path) {
 
   try {
     const response = await fetch(`${API_BASE}${path}`, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(sessionStorage.getItem('incidentra_token') && {
+          Authorization: 'Bearer ' + sessionStorage.getItem('incidentra_token'),
+        }),
+      },
       signal: controller.signal,
     })
 
@@ -137,7 +143,7 @@ function getIncidentStatus(status) {
 }
 
 function formatIncidentTime(value) {
-  if (!value) return 'â€”'
+  if (!value) return '—'
 
   const date = parseBackendDate(value)
 
@@ -359,7 +365,7 @@ function LiveLogsPage() {
   const infoCount = countLevel('INFO')
 
   const formatTime = (value) => {
-    if (!value) return 'â€”'
+    if (!value) return '—'
 
     const date = parseBackendDate(value)
 
@@ -627,7 +633,7 @@ function LiveLogsPage() {
 
           <span>
             Last updated:{' '}
-            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
           </span>
         </div>
       </section>
@@ -749,7 +755,7 @@ function ApplicationsPage() {
   const observed = apps.filter((app) => app.status === 'Observed').length
 
   const formatTime = (value) => {
-    if (!value) return 'â€”'
+    if (!value) return '—'
 
     const date = parseBackendDate(value)
 
@@ -929,7 +935,7 @@ function ApplicationsPage() {
 
           <span>
             Last updated:{' '}
-            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
           </span>
         </div>
       </section>
@@ -974,6 +980,13 @@ function ComingSoonPage({ page }) {
 /* -------------------------------------------------------------------------- */
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => Boolean(sessionStorage.getItem('incidentra_token'))
+  )
+  const [loginUsername, setLoginUsername] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [loginLoading, setLoginLoading] = useState(false)
   const [activePage, setActivePage] = useState('Overview')
   const [timeRange, setTimeRange] = useState('24 hours')
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -992,7 +1005,46 @@ function App() {
     lastUpdated: null,
   })
 
+  const handleLogin = async (event) => {
+    event.preventDefault()
+    setLoginError('')
+    setLoginLoading(true)
+
+    try {
+      const response = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: loginUsername,
+          password: loginPassword,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.access_token) {
+        throw new Error(data.message || 'Invalid username or password.')
+      }
+
+      sessionStorage.setItem('incidentra_token', data.access_token)
+      setLoginPassword('')
+      setIsAuthenticated(true)
+    } catch (error) {
+      setLoginError(error.message || 'Login failed. Please try again.')
+    } finally {
+      setLoginLoading(false)
+    }
+  }
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('incidentra_token')
+    setIsAuthenticated(false)
+    setOverview((previous) => ({ ...previous, loading: true }))
+  }
+
   const loadOverview = useCallback(async () => {
+    if (!isAuthenticated) return
+
     const endpoints = [
       { key: 'backend', path: '/api/health' },
       { key: 'logs', path: '/api/logs' },
@@ -1045,7 +1097,7 @@ function App() {
     })
 
     setOverview(next)
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     const initialLoad = window.setTimeout(loadOverview, 0)
@@ -1168,6 +1220,62 @@ function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  if (!isAuthenticated) {
+    return (
+      <div className="login-screen">
+        <motion.div
+          className="login-card"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          <div className="login-brand-icon">
+            <ShieldCheck size={30} />
+          </div>
+          <p className="login-eyebrow">INTELLIGENT OPERATIONS PLATFORM</p>
+          <h1>INCIDENTRA <span>AI</span></h1>
+          <p className="login-description">
+            Sign in to access your application intelligence command center.
+          </p>
+
+          <form onSubmit={handleLogin} className="login-form">
+            <label htmlFor="login-username">Username</label>
+            <input
+              id="login-username"
+              type="text"
+              value={loginUsername}
+              onChange={(event) => setLoginUsername(event.target.value)}
+              placeholder="Enter admin username"
+              autoComplete="username"
+              required
+            />
+
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              type="password"
+              value={loginPassword}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
+
+            {loginError && <div className="login-error">{loginError}</div>}
+
+            <button type="submit" disabled={loginLoading}>
+              {loginLoading ? 'Authenticating...' : 'Sign In Securely'}
+            </button>
+          </form>
+
+          <div className="login-footer">
+            <ShieldCheck size={14} />
+            Protected administrator access
+          </div>
+        </motion.div>
+      </div>
+    )
+  }
   return (
     <div className="app-shell">
       {/* SIDEBAR */}
@@ -1326,7 +1434,7 @@ function App() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <kbd>âŒ˜ K</kbd>
+              <kbd>⌘ K</kbd>
             </div>
 
             <div className={`system-status ${systemStatusColor}`}>
@@ -1366,6 +1474,15 @@ function App() {
                 )}
               </div>
             )}
+
+            <button
+              className="logout-button"
+              onClick={handleLogout}
+              title="Sign out"
+            >
+              <LogOut size={17} />
+              <span>Sign Out</span>
+            </button>
           </div>
         </header>
 
@@ -1460,7 +1577,7 @@ function App() {
                   <strong>
                     {overview.lastUpdated
                       ? overview.lastUpdated.toLocaleTimeString()
-                      : 'â€”'}
+                      : '—'}
                   </strong>
                 </div>
 
@@ -1498,7 +1615,7 @@ function App() {
                 <MetricCard
                   title="Discovered Applications"
                   value={
-                    overview.loading ? 'â€”' : applicationNames.length
+                    overview.loading ? '—' : applicationNames.length
                   }
                   icon={Network}
                   color="violet"
@@ -1509,7 +1626,7 @@ function App() {
                   title="Total Log Events"
                   value={
                     overview.loading
-                      ? 'â€”'
+                      ? '—'
                       : overview.totalLogs.toLocaleString()
                   }
                   icon={FileText}
@@ -1520,7 +1637,7 @@ function App() {
                 <MetricCard
                   title="Active Incidents"
                   value={
-                    overview.loading ? 'â€”' : activeIncidents.length
+                    overview.loading ? '—' : activeIncidents.length
                   }
                   icon={AlertCircle}
                   color="red"
@@ -1921,7 +2038,7 @@ function App() {
                     <div>
                       <strong>Knowledge Base</strong>
                       <span>
-                        {overview.ai?.knowledge_base?.documents ?? 'â€”'} documents
+                        {overview.ai?.knowledge_base?.documents ?? '—'} documents
                       </span>
                     </div>
 
@@ -1948,7 +2065,7 @@ function App() {
               {/* FOOTER */}
 
               <footer className="dashboard-footer">
-                <span>Â© 2026 INCIDENTRA AI. All rights reserved.</span>
+                <span>© 2026 INCIDENTRA AI. All rights reserved.</span>
 
                 <div>
                   <span>

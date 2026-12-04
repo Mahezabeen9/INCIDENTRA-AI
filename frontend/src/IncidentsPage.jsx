@@ -1,4 +1,5 @@
-﻿
+import { authFetch } from './api'
+
 import { useCallback, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -186,7 +187,7 @@ export default function IncidentsPage() {
     if (showLoader) setLoading(true)
 
     try {
-      const response = await fetch(`${API_BASE}/api/incidents`)
+      const response = await authFetch(`${API_BASE}/api/incidents`)
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
@@ -242,7 +243,7 @@ export default function IncidentsPage() {
     setNotice('')
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE}/api/ai/investigate/${incident.id}`,
         {
           method: 'POST',
@@ -266,7 +267,7 @@ export default function IncidentsPage() {
         throw new Error('AI investigation did not complete successfully.')
       }
 
-      const refreshResponse = await fetch(
+      const refreshResponse = await authFetch(
         `${API_BASE}/api/incidents`
       )
 
@@ -313,7 +314,7 @@ export default function IncidentsPage() {
     setNotice('')
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE}/api/incidents/${incident.id}/status`,
         {
           method: 'PATCH',

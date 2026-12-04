@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from ai_provider import get_provider_status
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
@@ -566,7 +567,7 @@ def health():
         severity_engine
     )
 
-    ollama_status = check_ollama_status()
+    ollama_status = get_provider_status()
 
     return {
 

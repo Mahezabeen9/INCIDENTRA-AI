@@ -1996,3 +1996,163 @@ input:focus-visible {
     padding: 14px;
   }
 }
+/* INCIDENTRA AI - SECURE LOGIN */
+
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 15%, #30205b55, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, #123b5140, transparent 45%),
+    #090b14;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 42px;
+  border: 1px solid #292d45;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #151a2a, #0e1220);
+  box-shadow: 0 25px 90px #0009, 0 0 45px #8056f51c;
+}
+
+.login-brand-icon {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 25px;
+  border-radius: 18px;
+  color: white;
+  background: linear-gradient(140deg, #8257f6, #5431ba);
+  box-shadow: 0 8px 30px #7049df55;
+}
+
+.login-eyebrow {
+  color: #a68aff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.login-card h1 {
+  margin: 12px 0;
+  color: #f1f2fa;
+  font-size: 27px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+
+.login-card h1 span {
+  color: #a68aff;
+}
+
+.login-description {
+  margin-bottom: 30px;
+  color: #9299b1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-form label {
+  margin-top: 8px;
+  color: #c5c9da;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.login-form input {
+  width: 100%;
+  padding: 14px 15px;
+  color: #f1f2fa;
+  background: #090d19;
+  border: 1px solid #30364d;
+  border-radius: 10px;
+}
+
+.login-form input:focus {
+  border-color: #9871ff;
+  outline: none;
+}
+
+.login-form button {
+  margin-top: 14px;
+  padding: 15px;
+  color: white;
+  font-weight: 750;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #8055ef, #5e43c9);
+  box-shadow: 0 8px 25px #7049df35;
+}
+
+.login-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.login-error {
+  padding: 11px;
+  color: #ffaaaa;
+  font-size: 12px;
+  background: #70272730;
+  border: 1px solid #a9474755;
+  border-radius: 8px;
+}
+
+.login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+  color: #777f99;
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 22px;
+  }
+}
+
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  border-radius: 10px;
+  background: rgba(248, 113, 113, 0.08);
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.logout-button:hover {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.5);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .logout-button {
+    padding: 9px;
+  }
+
+  .logout-button span {
+    display: none;
+  }
+}

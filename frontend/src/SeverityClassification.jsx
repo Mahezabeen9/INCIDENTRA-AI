@@ -1,3 +1,4 @@
+import { authFetch } from './api'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -41,7 +42,7 @@ export default function SeverityClassificationPage() {
     setResult(null)
 
     try {
-      const response = await fetch(`${API_BASE}/api/ai/classify`, {
+      const response = await authFetch(`${API_BASE}/api/ai/classify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,4 +1,5 @@
-﻿ 
+import { authFetch } from './api'
+ 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
@@ -94,7 +95,7 @@ export default function AnomalyDetectionPage() {
     setError('')
 
     try {
-      const response = await fetch(`${API_BASE}/api/logs`)
+      const response = await authFetch(`${API_BASE}/api/logs`)
 
       if (!response.ok) {
         throw new Error(`Backend returned HTTP ${response.status}`)

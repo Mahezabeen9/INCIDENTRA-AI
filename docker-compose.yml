@@ -23,6 +23,10 @@
     container_name: incidentra-ai-service
     restart: unless-stopped
     environment:
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      AI_REQUEST_TIMEOUT: 240
       OLLAMA_URL: http://host.docker.internal:11434/api/generate
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-240}
@@ -43,6 +47,9 @@
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       PYTHON_AI_BASE_URL: http://ai-service:8000
+      INCIDENTRA_ADMIN_USERNAME: ${INCIDENTRA_ADMIN_USERNAME}
+      INCIDENTRA_JWT_SECRET: ${INCIDENTRA_JWT_SECRET}
+      INCIDENTRA_ADMIN_PASSWORD: ${INCIDENTRA_ADMIN_PASSWORD}
     ports:
       - "8080:8080"
     depends_on:
