@@ -985,7 +985,7 @@ function App() {
   const isPublicDemo = window.location.pathname === '/demo-dashboard'
 
   const [isAuthenticated, setIsAuthenticated] = useState(
-    () => isPublicDemo || Boolean(sessionStorage.getItem('incidentra_token'))
+    () => Boolean(sessionStorage.getItem('incidentra_token'))
   )
   const [loginUsername, setLoginUsername] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
@@ -1464,72 +1464,143 @@ function App() {
     }
 
     if (currentPath === '/demo') {
+      const features = [
+        { icon: '◉', title: 'Application Monitoring', color: 'violet', desc: 'Connect applications and monitor their health, availability and performance from one place.' },
+        { icon: '⌁', title: 'Live Log Monitoring', color: 'cyan', desc: 'Collect, search and inspect application logs to understand what is happening inside your systems.' },
+        { icon: '✧', title: 'Anomaly Detection', color: 'pink', desc: 'Identify unusual application behaviour and highlight potentially dangerous patterns.' },
+        { icon: '◈', title: 'Failure Prediction', color: 'orange', desc: 'Use intelligent analysis to identify warning signs before they become major failures.' },
+        { icon: '✳', title: 'AI Investigation', color: 'blue', desc: 'Investigate errors, understand possible root causes and receive actionable recommendations.' },
+        { icon: '▤', title: 'Incident Management & Analytics', color: 'green', desc: 'Track incidents, monitor their status and understand system reliability through analytics.' }
+      ]
+
+      const steps = [
+        ['01', 'Connect your application', 'Register your application and configure its integration with INCIDENTRA AI.'],
+        ['02', 'Collect application logs', 'Send application events and logs to the monitoring platform.'],
+        ['03', 'Detect and investigate', 'Explore anomalies, failure predictions and AI-powered investigations.'],
+        ['04', 'Manage and improve', 'Track incidents, review analytics and take corrective action.']
+      ]
+
       return (
-        <main className="public-access">
+        <main className="public-access showcase-page">
           <header className="public-header">
             <a className="public-brand" href="/">INCIDENTRA<span>AI</span></a>
-            <a className="public-nav-link" href="/">Home</a>
+            <nav className="showcase-nav">
+              <a href="#features">Features</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#getting-started">Get started</a>
+            </nav>
+            <a className="public-nav-link" href="/admin">Sign in ↗</a>
           </header>
 
-          <section className="public-hero public-demo-hero">
-            <div className="public-kicker">INTERACTIVE APPLICATION DEMO</div>
-            <h1>Explore the <span>CampusConnect</span> demo.</h1>
-            <p className="public-description">
-              Experience a sample college management application. Generate application
-              activity and events, then explore how INCIDENTRA helps monitor application
-              health, detect anomalies and investigate failures.
+          <section className="showcase-hero">
+            <div className="showcase-glow showcase-glow-one" />
+            <div className="showcase-glow showcase-glow-two" />
+            <div className="showcase-kicker"><span /> INTELLIGENT APPLICATION OBSERVABILITY</div>
+            <h1>See problems sooner.<br /><span>Resolve them smarter.</span></h1>
+            <p>
+              Meet INCIDENTRA AI — an intelligent application monitoring and
+              incident management platform that helps you understand failures,
+              detect anomalies and investigate issues with AI.
             </p>
-
-            <div className="public-demo-panel">
-              <div className="public-demo-icon">CC</div>
-              <div>
-                <h2>CampusConnect</h2>
-                <p>A sample college application built for the INCIDENTRA live demonstration.</p>
-              </div>
+            <div className="showcase-actions">
+              <a className="public-button public-button-primary" href="#features">Explore platform features ↓</a>
+              <a className="public-button showcase-secondary" href="/admin">Access your workspace ↗</a>
             </div>
-
-            {CAMPUSCONNECT_DEMO_URL ? (
-              <a
-                className="public-button public-button-primary"
-                href={CAMPUSCONNECT_DEMO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open CampusConnect ↗
-              </a>
-            ) : (
-              <p className="public-hint">
-                Configure VITE_CAMPUSCONNECT_DEMO_URL in your frontend deployment settings.
-              </p>
-            )}
-
-            <div className="public-notice">
-              <strong>How the demo works</strong>
-              <p>
-                Continue to the public read-only INCIDENTRA dashboard to explore
-                sample monitoring metrics, application events and incidents.
-                No account or password is required for this demonstration.
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '28px' }}>
-              <a
-                className="public-button"
-                href="/"
-                style={{ background: 'transparent', border: '1px solid rgba(148,163,184,0.35)' }}
-              >
-                ← Return to INCIDENTRA Home
-              </a>
-
-              <a
-                className="public-button public-button-primary"
-                href="/demo-dashboard"
-              >
-                Continue to Dashboard →
-              </a>
+            <div className="showcase-trust">
+              <span>✦ AI-powered insights</span>
+              <span>◉ Centralized monitoring</span>
+              <span>⌁ Intelligent incident response</span>
             </div>
           </section>
-          <footer className="public-footer">Live application demonstration · INCIDENTRA AI</footer>
+
+          <section className="showcase-section" id="features">
+            <div className="showcase-heading">
+              <div className="public-kicker">ONE PLATFORM. COMPLETE VISIBILITY.</div>
+              <h2>Everything you need to<br /><span>stay ahead of failures.</span></h2>
+              <p>Discover the capabilities that make INCIDENTRA AI an intelligent observability platform.</p>
+            </div>
+            <div className="showcase-feature-grid">
+              {features.map((feature, index) => (
+                <article className={`showcase-feature feature-${feature.color}`} key={feature.title}>
+                  <div className="showcase-feature-top">
+                    <div className="showcase-feature-icon">{feature.icon}</div>
+                    <span>0{index + 1}</span>
+                  </div>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.desc}</p>
+                  <div className="showcase-feature-line" />
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="showcase-workflow" id="how-it-works">
+            <div className="showcase-heading">
+              <div className="public-kicker">HOW INCIDENTRA AI WORKS</div>
+              <h2>From application activity<br /><span>to actionable intelligence.</span></h2>
+              <p>One connected workflow helps teams move from detecting a problem to understanding and resolving it.</p>
+            </div>
+            <div className="showcase-flow">
+              {[
+                ['01', 'APPLICATION', 'Your applications generate events and logs.'],
+                ['02', 'MONITORING', 'INCIDENTRA collects and analyses application activity.'],
+                ['03', 'INTELLIGENCE', 'AI helps identify anomalies and investigate failures.'],
+                ['04', 'RESPONSE', 'Teams review incidents and take corrective action.']
+              ].map((item, index) => (
+                <article className="showcase-flow-card" key={item[0]}>
+                  <span>{item[0]}</span>
+                  <div className={`showcase-flow-dot flow-${index}`} />
+                  <h3>{item[1]}</h3>
+                  <p>{item[2]}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="showcase-section showcase-steps" id="getting-started">
+            <div className="showcase-heading">
+              <div className="public-kicker">GETTING STARTED</div>
+              <h2>Your monitoring journey,<br /><span>made simple.</span></h2>
+              <p>Follow these steps to start monitoring an application using INCIDENTRA AI.</p>
+            </div>
+            <div className="showcase-step-list">
+              {steps.map(([number, title, desc]) => (
+                <article className="showcase-step" key={number}>
+                  <span>{number}</span>
+                  <div><h3>{title}</h3><p>{desc}</p></div>
+                  <b>↗</b>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="showcase-campus">
+            <div>
+              <div className="public-kicker">SAMPLE APPLICATION</div>
+              <h2>Explore <span>CampusConnect.</span></h2>
+              <p>
+                CampusConnect is a sample college management application
+                designed to demonstrate how application activity can be
+                monitored through INCIDENTRA AI.
+              </p>
+            </div>
+            {CAMPUSCONNECT_DEMO_URL ? (
+              <a className="public-button public-button-primary" href={CAMPUSCONNECT_DEMO_URL} target="_blank" rel="noopener noreferrer">
+                Explore CampusConnect ↗
+              </a>
+            ) : (
+              <span className="showcase-config-note">Sample application link will be available soon.</span>
+            )}
+          </section>
+
+          <section className="showcase-final">
+            <div className="public-kicker">INTELLIGENCE. VISIBILITY. CONTROL.</div>
+            <h2>Understand your applications.<br /><span>Stay ahead of incidents.</span></h2>
+            <p>Sign in to access your authorized INCIDENTRA AI monitoring workspace.</p>
+            <a className="public-button public-button-primary" href="/admin">Enter INCIDENTRA AI →</a>
+          </section>
+
+          <footer className="public-footer">INCIDENTRA AI · Intelligent Application Monitoring & Incident Management</footer>
         </main>
       )
     }
@@ -2432,4 +2503,5 @@ function App() {
 }
 
 export default App
+
 
