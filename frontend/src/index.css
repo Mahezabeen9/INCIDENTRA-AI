@@ -2156,3 +2156,170 @@ input:focus-visible {
     display: none;
   }
 }
+/* INCIDENTRA AI - Public Demo Experience */
+.demo-layout {
+  width: min(1180px, 100%);
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 64px;
+  margin: auto;
+  padding: 48px 24px;
+}
+
+.demo-intro {
+  max-width: 650px;
+}
+
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  border-radius: 30px;
+  background: rgba(34, 211, 238, 0.07);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin-bottom: 26px;
+}
+
+.demo-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 12px #34d399;
+}
+
+.demo-heading {
+  max-width: 620px;
+  margin: 12px 0 18px;
+  color: #f8fafc;
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -1.8px;
+}
+
+.demo-heading span {
+  color: #a78bfa;
+}
+
+.demo-description {
+  max-width: 580px;
+  color: #a8b4ca;
+  font-size: 15px;
+  line-height: 1.8;
+  margin-bottom: 30px;
+}
+
+.demo-steps {
+  display: grid;
+  gap: 18px;
+  margin: 28px 0;
+}
+
+.demo-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.demo-step-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  border-radius: 12px;
+  background: rgba(139, 92, 246, 0.10);
+  color: #a78bfa;
+}
+
+.demo-step h3 {
+  margin: 1px 0 5px;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.demo-step p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.campus-demo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #7c3aed, #4f46e5);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 10px 30px rgba(109, 40, 217, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.campus-demo-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 35px rgba(109, 40, 217, 0.4);
+}
+
+.campus-demo-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.demo-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.demo-note svg {
+  color: #34d399;
+}
+
+@media (max-width: 900px) {
+  .demo-layout {
+    grid-template-columns: 1fr;
+    gap: 38px;
+    max-width: 620px;
+    padding: 36px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .demo-layout {
+    padding: 28px 16px;
+  }
+
+  .demo-heading {
+    font-size: 34px;
+  }
+
+  .demo-intro .login-eyebrow {
+    font-size: 10px;
+  }
+
+  .campus-demo-button {
+    width: 100%;
+  }
+}
+
