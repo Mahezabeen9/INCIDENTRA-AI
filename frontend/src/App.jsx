@@ -97,7 +97,7 @@ async function fetchApi(path) {
   const timeout = window.setTimeout(() => controller.abort(), 10000)
 
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await authFetch(`${API_BASE}${path}`, {
       headers: {
         Accept: 'application/json',
         ...(sessionStorage.getItem('incidentra_token') && {
