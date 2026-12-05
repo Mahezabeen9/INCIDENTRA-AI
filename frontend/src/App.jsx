@@ -1,4 +1,4 @@
-import {
+﻿import {
   lazy,
   Suspense,
   useCallback,
@@ -982,8 +982,10 @@ function ComingSoonPage({ page }) {
 /* -------------------------------------------------------------------------- */
 
 function App() {
+  const isPublicDemo = window.location.pathname === '/demo-dashboard'
+
   const [isAuthenticated, setIsAuthenticated] = useState(
-    () => Boolean(sessionStorage.getItem('incidentra_token'))
+    () => isPublicDemo || Boolean(sessionStorage.getItem('incidentra_token'))
   )
   const [loginUsername, setLoginUsername] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
@@ -1085,6 +1087,71 @@ function App() {
   }
 
   const loadOverview = useCallback(async () => {
+    if (isPublicDemo) {
+      const now = Date.now()
+
+      const sampleLogs = [
+        { id: 1, application: 'CampusConnect', level: 'INFO', message: 'Student login successful', timestamp: new Date(now - 300000).toISOString() },
+        { id: 2, application: 'CampusConnect', level: 'ERROR', message: 'Database connection timeout', timestamp: new Date(now - 240000).toISOString() },
+        { id: 3, application: 'Payment-Service', level: 'CRITICAL', message: 'Payment transaction failed', timestamp: new Date(now - 180000).toISOString() },
+        { id: 4, application: 'Attendance-Service', level: 'WARN', message: 'High response latency detected', timestamp: new Date(now - 120000).toISOString() },
+        { id: 5, application: 'CampusConnect', level: 'INFO', message: 'Student attendance updated', timestamp: new Date(now - 60000).toISOString() },
+        { id: 6, application: 'Library-Service', level: 'ERROR', message: 'Book reservation service unavailable', timestamp: new Date(now - 30000).toISOString() },
+      ]
+
+      const sampleIncidents = [
+        {
+          id: 101,
+          title: 'Database Connection Timeout',
+          application: 'CampusConnect',
+          severity: 'HIGH',
+          status: 'INVESTIGATING',
+          createdAt: new Date(now - 240000).toISOString(),
+        },
+        {
+          id: 102,
+          title: 'Payment Transaction Failure',
+          application: 'Payment-Service',
+          severity: 'CRITICAL',
+          status: 'OPEN',
+          createdAt: new Date(now - 180000).toISOString(),
+        },
+        {
+          id: 103,
+          title: 'Library Reservation Service Unavailable',
+          application: 'Library-Service',
+          severity: 'MEDIUM',
+          status: 'OPEN',
+          createdAt: new Date(now - 30000).toISOString(),
+        },
+      ]
+
+      setOverview({
+        loading: false,
+        backend: { status: 'RUNNING' },
+        logs: sampleLogs,
+        incidents: sampleIncidents,
+        totalLogs: 1248,
+        totalIncidents: 12,
+        ai: {
+          status: 'RUNNING',
+          generative_ai: {
+            available: true,
+            model_installed: true,
+            model: 'Qwen 2.5',
+          },
+          knowledge_base: {
+            available: true,
+            documents: 24,
+          },
+        },
+        errors: [],
+        lastUpdated: new Date(),
+      })
+
+      return
+    }
+
     if (!isAuthenticated) return
 
     const endpoints = [
@@ -1152,6 +1219,8 @@ function App() {
   }, [loadOverview])
 
   const handleNavigation = (page) => {
+    if (isPublicDemo && page !== 'Overview') return
+
     setActivePage(page)
     setSidebarOpen(false)
   }
@@ -1437,9 +1506,9 @@ function App() {
             <div className="public-notice">
               <strong>How the demo works</strong>
               <p>
-                Use CampusConnect to generate sample application activity. Sign in to
-                your authorized INCIDENTRA workspace to inspect the data available to
-                your account. Public read-only monitoring access is not enabled yet.
+                Continue to the public read-only INCIDENTRA dashboard to explore
+                sample monitoring metrics, application events and incidents.
+                No account or password is required for this demonstration.
               </p>
             </div>
 
@@ -1454,7 +1523,7 @@ function App() {
 
               <a
                 className="public-button public-button-primary"
-                href="/admin"
+                href="/demo-dashboard"
               >
                 Continue to Dashboard →
               </a>
@@ -1546,20 +1615,24 @@ function App() {
         </div>
 
         <div className="workspace">
-          <div className="workspace-avatar">N</div>
+          <div className="workspace-avatar">{isPublicDemo ? 'D' : 'N'}</div>
           <div className="workspace-info">
-            <span>Workspace</span>
-            <strong>Nexus Technologies</strong>
+            <span>{isPublicDemo ? 'Public Demo' : 'Workspace'}</span>
+            <strong>{isPublicDemo ? 'CampusConnect Demo' : 'Nexus Technologies'}</strong>
           </div>
           <ChevronDown size={16} />
         </div>
 
         <nav className="navigation">
-          {navigation.map((group) => (
+          {navigation
+            .filter((group) => !isPublicDemo || group.heading === 'MONITORING')
+            .map((group) => (
             <div className="nav-group" key={group.heading}>
               <p className="nav-heading">{group.heading}</p>
 
-              {group.items.map((item) => {
+              {group.items
+                .filter((item) => !isPublicDemo || item.label === 'Overview')
+                .map((item) => {
                 const Icon = item.icon
 
                 return (
@@ -1618,26 +1691,30 @@ function App() {
             </div>
           </div>
 
-          <button
-            className={`nav-item ${
-              activePage === 'Settings' ? 'active' : ''
-            }`}
-            onClick={() => handleNavigation('Settings')}
-          >
-            <Settings size={18} />
-            <span>Settings</span>
-          </button>
+          {!isPublicDemo && (
+            <>
+              <button
+                className={`nav-item ${
+                  activePage === 'Settings' ? 'active' : ''
+                }`}
+                onClick={() => handleNavigation('Settings')}
+              >
+                <Settings size={18} />
+                <span>Settings</span>
+              </button>
 
-          <button className="nav-item">
-            <LifeBuoy size={18} />
-            <span>Help & Support</span>
-          </button>
+              <button className="nav-item">
+                <LifeBuoy size={18} />
+                <span>Help & Support</span>
+              </button>
+            </>
+          )}
 
           <div className="profile">
-            <div className="profile-avatar">AD</div>
+            <div className="profile-avatar">{isPublicDemo ? 'DV' : 'AD'}</div>
             <div className="profile-info">
-              <strong>Admin User</strong>
-              <span>Administrator</span>
+              <strong>{isPublicDemo ? 'Demo Visitor' : 'Admin User'}</strong>
+              <span>{isPublicDemo ? 'Read-only access' : 'Administrator'}</span>
             </div>
             <MoreHorizontal size={19} />
           </div>
@@ -1721,14 +1798,16 @@ function App() {
               </div>
             )}
 
-            <button
-              className="logout-button"
-              onClick={handleLogout}
-              title="Sign out"
-            >
-              <LogOut size={17} />
-              <span>Sign Out</span>
-            </button>
+            {!isPublicDemo && (
+              <button
+                className="logout-button"
+                onClick={handleLogout}
+                title="Sign out"
+              >
+                <LogOut size={17} />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -1753,7 +1832,7 @@ function App() {
                 <div>
                   <div className="welcome-label">
                     <Sparkles size={14} />
-                    AI-POWERED OBSERVABILITY
+                    {isPublicDemo ? 'PUBLIC DEMONSTRATION · READ ONLY' : 'AI-POWERED OBSERVABILITY'}
                   </div>
 
                   <h1>
@@ -1775,13 +1854,15 @@ function App() {
                     Export Report
                   </button>
 
-                  <button
-                    className="primary-button"
-                    onClick={() => handleNavigation('Applications')}
-                  >
-                    <Plus size={17} />
-                    Applications
-                  </button>
+                  {!isPublicDemo && (
+                    <button
+                      className="primary-button"
+                      onClick={() => handleNavigation('Applications')}
+                    >
+                      <Plus size={17} />
+                      Applications
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2128,13 +2209,15 @@ function App() {
                     )}
                   </div>
 
-                  <button
-                    className="view-all-button"
-                    onClick={() => handleNavigation('Applications')}
-                  >
-                    View all applications
-                    <ArrowUpRight size={15} />
-                  </button>
+                  {!isPublicDemo && (
+                    <button
+                      className="view-all-button"
+                      onClick={() => handleNavigation('Applications')}
+                    >
+                      View all applications
+                      <ArrowUpRight size={15} />
+                    </button>
+                  )}
                 </section>
               </div>
 
@@ -2349,3 +2432,4 @@ function App() {
 }
 
 export default App
+
