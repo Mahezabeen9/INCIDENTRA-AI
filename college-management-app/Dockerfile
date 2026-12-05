@@ -12,7 +12,7 @@ FROM nginx:alpine
 
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 
-ENV NGINX_ENVSUBST_FILTER=^BACKEND_URL$
+ENV NGINX_ENVSUBST_FILTER=^(BACKEND_URL|CAMPUSCONNECT_API_KEY)$
 ENV BACKEND_URL=http://backend:8080
 
 COPY --from=build /app/dist /usr/share/nginx/html
