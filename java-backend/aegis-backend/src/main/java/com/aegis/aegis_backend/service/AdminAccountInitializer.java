@@ -72,16 +72,24 @@ public class AdminAccountInitializer implements CommandLineRunner {
                         "Configured administrator email belongs to a non-admin account.");
             }
 
+            if (!admin.getUsername().equalsIgnoreCase(username)) {
+                admin.setUsername(username);
+            }
+
+            if (!passwordEncoder.matches(password, admin.getPassword())) {
+                admin.setPassword(passwordEncoder.encode(password));
+            }
+
             if (admin.getWorkspace() == null) {
                 admin.setWorkspace(
                         workspaceService.createWorkspace(username + " Workspace"));
-                repository.save(admin);
             }
 
-            System.out.println("INCIDENTRA administrator account verified by email.");
+            repository.save(admin);
+
+            System.out.println("INCIDENTRA administrator credentials synchronized.");
             return;
         }
-
         AppUser admin = new AppUser();
         admin.setUsername(username);
         admin.setEmail(email);
@@ -95,4 +103,5 @@ public class AdminAccountInitializer implements CommandLineRunner {
         System.out.println("INCIDENTRA administrator account initialized.");
     }
 }
+
 
