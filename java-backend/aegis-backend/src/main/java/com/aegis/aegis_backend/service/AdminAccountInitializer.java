@@ -62,8 +62,24 @@ public class AdminAccountInitializer implements CommandLineRunner {
             return;
         }
 
-        if (repository.existsByEmailIgnoreCase(email)) {
-            throw new IllegalStateException("Administrator email is already registered.");
+        var existingByEmail = repository.findByEmailIgnoreCase(email);
+
+        if (existingByEmail.isPresent()) {
+            AppUser admin = existingByEmail.get();
+
+            if (!"ADMIN".equals(admin.getRole())) {
+                throw new IllegalStateException(
+                        "Configured administrator email belongs to a non-admin account.");
+            }
+
+            if (admin.getWorkspace() == null) {
+                admin.setWorkspace(
+                        workspaceService.createWorkspace(username + " Workspace"));
+                repository.save(admin);
+            }
+
+            System.out.println("INCIDENTRA administrator account verified by email.");
+            return;
         }
 
         AppUser admin = new AppUser();
@@ -79,3 +95,4 @@ public class AdminAccountInitializer implements CommandLineRunner {
         System.out.println("INCIDENTRA administrator account initialized.");
     }
 }
+
