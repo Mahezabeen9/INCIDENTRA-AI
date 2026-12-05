@@ -1443,7 +1443,22 @@ function App() {
               </p>
             </div>
 
-            <a className="public-bottom-link" href="/">← Return to INCIDENTRA home</a>
+            <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '28px' }}>
+              <a
+                className="public-button"
+                href="/"
+                style={{ background: 'transparent', border: '1px solid rgba(148,163,184,0.35)' }}
+              >
+                ← Return to INCIDENTRA Home
+              </a>
+
+              <a
+                className="public-button public-button-primary"
+                href="/admin"
+              >
+                Continue to Dashboard →
+              </a>
+            </div>
           </section>
           <footer className="public-footer">Live application demonstration · INCIDENTRA AI</footer>
         </main>
