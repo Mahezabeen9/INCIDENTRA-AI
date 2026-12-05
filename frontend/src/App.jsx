@@ -1,4 +1,4 @@
-﻿import {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -6,7 +6,7 @@
   useState,
 } from 'react'
 import { motion } from 'framer-motion'
-
+import { authFetch } from './api'
 import './PublicAccess.css'
 const AnomalyDetectionPage = lazy(() => import('./AnomalyDetection'))
 const FailurePredictionPage = lazy(() => import('./FailurePrediction'))
@@ -2334,8 +2334,3 @@ function App() {
 }
 
 export default App
-
-
-
-
-
