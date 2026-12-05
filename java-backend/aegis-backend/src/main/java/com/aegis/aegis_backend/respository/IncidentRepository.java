@@ -1,6 +1,8 @@
 package com.aegis.aegis_backend.respository;
 
 import com.aegis.aegis_backend.model.Incident;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -8,28 +10,39 @@ import java.util.Optional;
 
 public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
-    // Find all incidents belonging to an application
+    // Existing legacy queries
     List<Incident> findByApplicationIgnoreCaseOrderByCreatedAtDesc(
-            String application
-    );
+            String application);
 
-    // Find incidents by their current status
     List<Incident> findByStatusIgnoreCaseOrderByCreatedAtDesc(
-            String status
-    );
+            String status);
 
-    // Find incidents by severity
     List<Incident> findBySeverityIgnoreCaseOrderByCreatedAtDesc(
-            String severity
-    );
+            String severity);
 
-    // Find all incidents, newest first
     List<Incident> findAllByOrderByCreatedAtDesc();
 
-    // Check for an existing active incident with the same application and description
     Optional<Incident> findFirstByApplicationIgnoreCaseAndDescriptionIgnoreCaseAndStatusInOrderByCreatedAtDesc(
-            String application,
-            String description,
-            List<String> statuses
-    );
+            String application, String description, List<String> statuses);
+
+    // Workspace-scoped queries
+    Page<Incident> findByApplicationEntity_Workspace_Id(
+            Long workspaceId, Pageable pageable);
+
+    List<Incident> findByApplicationEntity_Workspace_IdOrderByCreatedAtDesc(
+            Long workspaceId);
+
+    Optional<Incident> findByIdAndApplicationEntity_Workspace_Id(
+            Long id, Long workspaceId);
+
+    List<Incident> findByApplicationEntity_Workspace_IdAndStatusIgnoreCaseOrderByCreatedAtDesc(
+            Long workspaceId, String status);
+
+    List<Incident> findByApplicationEntity_Workspace_IdAndSeverityIgnoreCaseOrderByCreatedAtDesc(
+            Long workspaceId, String severity);
+
+    List<Incident> findByApplicationEntity_IdOrderByCreatedAtDesc(
+            Long applicationId);
+
+    long countByApplicationEntity_Workspace_Id(Long workspaceId);
 }

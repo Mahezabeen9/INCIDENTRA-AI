@@ -1,6 +1,7 @@
 package com.aegis.aegis_backend.service;
 
 import com.aegis.aegis_backend.model.Log;
+import com.aegis.aegis_backend.model.Application;
 import com.aegis.aegis_backend.respository.LogRepository;
 
 import org.springframework.data.domain.Page;
@@ -28,6 +29,18 @@ public class LogService {
     }
 
     // CREATE LOG
+    public Log createLog(Log log, Application application) {
+
+        if (application == null || !application.isActive()) {
+            throw new IllegalArgumentException("Invalid or inactive application");
+        }
+
+        log.setApplicationEntity(application);
+        log.setApplication(application.getName());
+
+        return createLog(log);
+    }
+
     public Log createLog(Log log) {
 
         if (log == null) {

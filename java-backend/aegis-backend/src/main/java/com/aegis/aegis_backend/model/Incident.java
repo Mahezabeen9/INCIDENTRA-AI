@@ -15,6 +15,10 @@ public class Incident {
     @Column(nullable = false, length = 150)
     private String application;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "application_id")
+    private Application applicationEntity;
+
     @Column(nullable = false, length = 255)
     private String title;
 
@@ -72,6 +76,14 @@ public class Incident {
 
     public void setApplication(String application) {
         this.application = application;
+    }
+
+    public Application getApplicationEntity() {
+        return applicationEntity;
+    }
+
+    public void setApplicationEntity(Application applicationEntity) {
+        this.applicationEntity = applicationEntity;
     }
 
     public String getTitle() {

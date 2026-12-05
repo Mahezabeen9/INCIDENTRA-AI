@@ -14,6 +14,10 @@ public class Log {
     @Column(nullable = false, length = 150)
     private String application;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "application_id")
+    private Application applicationEntity;
+
     @Column(nullable = false, length = 20)
     private String level;
 
@@ -49,6 +53,14 @@ public class Log {
 
     public void setApplication(String application) {
         this.application = application;
+    }
+
+    public Application getApplicationEntity() {
+        return applicationEntity;
+    }
+
+    public void setApplicationEntity(Application applicationEntity) {
+        this.applicationEntity = applicationEntity;
     }
 
     public String getLevel() {

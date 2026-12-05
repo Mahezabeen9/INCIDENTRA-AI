@@ -1,6 +1,7 @@
 package com.aegis.aegis_backend.service;
 
 import com.aegis.aegis_backend.model.Incident;
+import com.aegis.aegis_backend.model.Application;
 import com.aegis.aegis_backend.respository.IncidentRepository;
 
 import org.springframework.data.domain.Page;
@@ -32,6 +33,41 @@ public class IncidentService {
 
         this.incidentRepository = incidentRepository;
         this.pythonAiService = pythonAiService;
+    }
+
+    // CREATE INCIDENT FOR A SPECIFIC APPLICATION
+    public Incident createIncident(
+            String application,
+            String title,
+            String description,
+            String severity,
+            Application applicationEntity) {
+
+        if (applicationEntity == null || !applicationEntity.isActive()) {
+            throw new IllegalArgumentException("Invalid or inactive application");
+        }
+
+        validateLength(application, "Application name", 150);
+        validateLength(title, "Incident title", 255);
+        validateLength(description, "Incident description", 3000);
+        validateLength(severity, "Incident severity", 20);
+
+        Incident incident = new Incident();
+        incident.setApplication(applicationEntity.getName());
+        incident.setApplicationEntity(applicationEntity);
+        incident.setTitle(title.trim());
+        incident.setDescription(description.trim());
+
+        String normalizedSeverity = severity.trim().toUpperCase(Locale.ROOT);
+
+        if (!VALID_SEVERITIES.contains(normalizedSeverity)) {
+            throw new IllegalArgumentException("Invalid incident severity");
+        }
+
+        incident.setSeverity(normalizedSeverity);
+        incident.setStatus("OPEN");
+
+        return incidentRepository.save(incident);
     }
 
     // CREATE INCIDENT WITH DUPLICATE DETECTION
