@@ -1,24 +1,52 @@
- 
 package com.aegis.aegis_backend.exception;
+
+import java.time.Instant;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.time.Instant;
-import java.util.Map;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger logger =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    // Handle intentional HTTP errors from controllers
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatusException(
+            ResponseStatusException ex) {
+
+        int statusCode = ex.getStatusCode().value();
+
+        HttpStatus status = HttpStatus.resolve(statusCode);
+
+        String error = status != null
+                ? status.getReasonPhrase()
+                : "Request Error";
+
+        String message = ex.getReason() != null
+                ? ex.getReason()
+                : error;
+
+        logger.warn("Request rejected ({}): {}", statusCode, message);
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .body(Map.of(
+                        "status", statusCode,
+                        "error", error,
+                        "message", message,
+                        "timestamp", Instant.now().toString()
+                ));
+    }
 
     // Invalid input
     @ExceptionHandler(IllegalArgumentException.class)
@@ -66,7 +94,7 @@ public class GlobalExceptionHandler {
                 .body(Map.of(
                         "status", 409,
                         "error", "Conflict",
-                        "message", "An active incident with the same application and description already exists, or the request conflicts with a database constraint.",
+                        "message", "The request conflicts with an existing database record.",
                         "timestamp", Instant.now().toString()
                 ));
     }
