@@ -1,4 +1,4 @@
-import {
+﻿import {
   lazy,
   Suspense,
   useCallback,
@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { motion } from 'framer-motion'
 
+import './PublicAccess.css'
 const AnomalyDetectionPage = lazy(() => import('./AnomalyDetection'))
 const FailurePredictionPage = lazy(() => import('./FailurePrediction'))
 const AIInvestigationPage = lazy(() => import('./AIInvestigation'))
@@ -62,6 +63,7 @@ import {
 import { parseBackendDate, formatDateTime } from './utils/dateTime'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+const CAMPUSCONNECT_DEMO_URL = import.meta.env.VITE_CAMPUSCONNECT_DEMO_URL || ''
 
 const navigation = [
   {
@@ -143,7 +145,7 @@ function getIncidentStatus(status) {
 }
 
 function formatIncidentTime(value) {
-  if (!value) return '—'
+  if (!value) return 'â€”'
 
   const date = parseBackendDate(value)
 
@@ -365,7 +367,7 @@ function LiveLogsPage() {
   const infoCount = countLevel('INFO')
 
   const formatTime = (value) => {
-    if (!value) return '—'
+    if (!value) return 'â€”'
 
     const date = parseBackendDate(value)
 
@@ -633,7 +635,7 @@ function LiveLogsPage() {
 
           <span>
             Last updated:{' '}
-            {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
           </span>
         </div>
       </section>
@@ -755,7 +757,7 @@ function ApplicationsPage() {
   const observed = apps.filter((app) => app.status === 'Observed').length
 
   const formatTime = (value) => {
-    if (!value) return '—'
+    if (!value) return 'â€”'
 
     const date = parseBackendDate(value)
 
@@ -935,7 +937,7 @@ function ApplicationsPage() {
 
           <span>
             Last updated:{' '}
-            {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
+            {lastUpdated ? lastUpdated.toLocaleTimeString() : 'â€”'}
           </span>
         </div>
       </section>
@@ -987,6 +989,11 @@ function App() {
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
+  const [registerUsername, setRegisterUsername] = useState('')
+  const [registerEmail, setRegisterEmail] = useState('')
+  const [registerPassword, setRegisterPassword] = useState('')
+  const [registerError, setRegisterError] = useState('')
+  const [registerLoading, setRegisterLoading] = useState(false)
   const [activePage, setActivePage] = useState('Overview')
   const [timeRange, setTimeRange] = useState('24 hours')
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -1036,6 +1043,41 @@ function App() {
     }
   }
 
+  const handleRegister = async (event) => {
+    event.preventDefault()
+    setRegisterError('')
+    setRegisterLoading(true)
+
+    try {
+      const response = await fetch(`${API_BASE}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          username: registerUsername.trim(),
+          email: registerEmail.trim(),
+          password: registerPassword,
+        }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok || !data.access_token) {
+        throw new Error(data.detail || data.message || 'Registration failed.')
+      }
+
+      sessionStorage.setItem('incidentra_token', data.access_token)
+      setRegisterPassword('')
+      setIsAuthenticated(true)
+      window.history.replaceState({}, '', '/')
+    } catch (error) {
+      setRegisterError(error.message || 'Registration failed. Please try again.')
+    } finally {
+      setRegisterLoading(false)
+    }
+  }
   const handleLogout = () => {
     sessionStorage.removeItem('incidentra_token')
     setIsAuthenticated(false)
@@ -1221,59 +1263,248 @@ function App() {
   }
 
   if (!isAuthenticated) {
+    const currentPath = window.location.pathname
+
+    if (currentPath === '/register') {
+      return (
+        <main className="public-access">
+          <header className="public-header">
+            <a className="public-brand" href="/">INCIDENTRA<span>AI</span></a>
+            <a className="public-nav-link" href="/">Back to Home</a>
+          </header>
+
+          <section className="public-form-section">
+            <div className="public-kicker">CREATE YOUR WORKSPACE</div>
+            <h1>Start monitoring <span>smarter.</span></h1>
+            <p className="public-description">
+              Create your account and get an isolated workspace for your applications.
+            </p>
+
+            <form className="public-form" onSubmit={handleRegister}>
+              <label>Username</label>
+              <input
+                className="public-input"
+                type="text"
+                value={registerUsername}
+                onChange={(e) => setRegisterUsername(e.target.value)}
+                placeholder="Choose a username"
+                minLength={3}
+                maxLength={80}
+                autoComplete="username"
+                required
+              />
+
+              <label>Email address</label>
+              <input
+                className="public-input"
+                type="email"
+                value={registerEmail}
+                onChange={(e) => setRegisterEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                required
+              />
+
+              <label>Password</label>
+              <input
+                className="public-input"
+                type="password"
+                value={registerPassword}
+                onChange={(e) => setRegisterPassword(e.target.value)}
+                placeholder="Create a strong password"
+                minLength={12}
+                maxLength={72}
+                autoComplete="new-password"
+                required
+              />
+
+              <small className="public-hint">
+                Use a password with at least 12 characters.
+              </small>
+
+              {registerError && (
+                <div className="public-error">{registerError}</div>
+              )}
+
+              <button className="public-button public-button-primary" type="submit" disabled={registerLoading}>
+                {registerLoading ? 'Creating workspace...' : 'Create Account'}
+              </button>
+            </form>
+
+            <p className="public-bottom-link">
+              Already have an account? <a href="/admin">Sign in</a>
+            </p>
+          </section>
+          <footer className="public-footer">INCIDENTRA AI · Intelligent Application Observability</footer>
+        </main>
+      )
+    }
+
+    if (currentPath === '/admin') {
+      return (
+        <main className="public-access">
+          <header className="public-header">
+            <a className="public-brand" href="/">INCIDENTRA<span>AI</span></a>
+            <a className="public-nav-link" href="/">Back to Home</a>
+          </header>
+
+          <section className="public-form-section">
+            <div className="public-kicker">SECURE ACCESS</div>
+            <h1>Welcome <span>back.</span></h1>
+            <p className="public-description">
+              Sign in to access your authorized monitoring workspace.
+            </p>
+
+            <form className="public-form" onSubmit={handleLogin}>
+              <label>Username</label>
+              <input
+                className="public-input"
+                type="text"
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="Enter your username"
+                autoComplete="username"
+                required
+              />
+
+              <label>Password</label>
+              <input
+                className="public-input"
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                required
+              />
+
+              {loginError && <div className="public-error">{loginError}</div>}
+
+              <button className="public-button public-button-primary" type="submit" disabled={loginLoading}>
+                {loginLoading ? 'Authenticating...' : 'Sign In Securely'}
+              </button>
+            </form>
+
+            <p className="public-bottom-link">
+              New to INCIDENTRA? <a href="/register">Create an account</a>
+            </p>
+          </section>
+          <footer className="public-footer">Protected access · INCIDENTRA AI</footer>
+        </main>
+      )
+    }
+
+    if (currentPath === '/demo') {
+      return (
+        <main className="public-access">
+          <header className="public-header">
+            <a className="public-brand" href="/">INCIDENTRA<span>AI</span></a>
+            <a className="public-nav-link" href="/">Home</a>
+          </header>
+
+          <section className="public-hero public-demo-hero">
+            <div className="public-kicker">INTERACTIVE APPLICATION DEMO</div>
+            <h1>Explore the <span>CampusConnect</span> demo.</h1>
+            <p className="public-description">
+              Experience a sample college management application. Generate application
+              activity and events, then explore how INCIDENTRA helps monitor application
+              health, detect anomalies and investigate failures.
+            </p>
+
+            <div className="public-demo-panel">
+              <div className="public-demo-icon">CC</div>
+              <div>
+                <h2>CampusConnect</h2>
+                <p>A sample college application built for the INCIDENTRA live demonstration.</p>
+              </div>
+            </div>
+
+            {CAMPUSCONNECT_DEMO_URL ? (
+              <a
+                className="public-button public-button-primary"
+                href={CAMPUSCONNECT_DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open CampusConnect ↗
+              </a>
+            ) : (
+              <p className="public-hint">
+                Configure VITE_CAMPUSCONNECT_DEMO_URL in your frontend deployment settings.
+              </p>
+            )}
+
+            <div className="public-notice">
+              <strong>How the demo works</strong>
+              <p>
+                Use CampusConnect to generate sample application activity. Sign in to
+                your authorized INCIDENTRA workspace to inspect the data available to
+                your account. Public read-only monitoring access is not enabled yet.
+              </p>
+            </div>
+
+            <a className="public-bottom-link" href="/">← Return to INCIDENTRA home</a>
+          </section>
+          <footer className="public-footer">Live application demonstration · INCIDENTRA AI</footer>
+        </main>
+      )
+    }
+
     return (
-      <div className="login-screen">
-        <motion.div
-          className="login-card"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="login-brand-icon">
-            <ShieldCheck size={30} />
+      <main className="public-access">
+        <header className="public-header">
+          <a className="public-brand" href="/">INCIDENTRA<span>AI</span></a>
+          <a className="public-nav-link" href="/admin">Admin Login ↗</a>
+        </header>
+
+        <section className="public-hero">
+          <div className="public-kicker">
+            <span className="public-status-dot"></span>
+            AI-POWERED APPLICATION OBSERVABILITY
           </div>
-          <p className="login-eyebrow">INTELLIGENT OPERATIONS PLATFORM</p>
-          <h1>INCIDENTRA <span>AI</span></h1>
-          <p className="login-description">
-            Sign in to access your application intelligence command center.
+
+          <h1>
+            See failures before<br />
+            they become <span>incidents.</span>
+          </h1>
+
+          <p className="public-description">
+            Monitor application health, detect anomalies, predict failures and
+            investigate incidents with an intelligent observability platform.
           </p>
 
-          <form onSubmit={handleLogin} className="login-form">
-            <label htmlFor="login-username">Username</label>
-            <input
-              id="login-username"
-              type="text"
-              value={loginUsername}
-              onChange={(event) => setLoginUsername(event.target.value)}
-              placeholder="Enter admin username"
-              autoComplete="username"
-              required
-            />
+          <div className="public-grid">
+            <a className="public-card public-card-demo" href="/demo">
+              <div className="public-card-icon">↗</div>
+              <div className="public-card-label">LIVE SAMPLE APPLICATION</div>
+              <h2>Explore Demo</h2>
+              <p>Discover CampusConnect and experience the application monitoring demo.</p>
+              <span className="public-card-action">Explore demonstration →</span>
+            </a>
 
-            <label htmlFor="login-password">Password</label>
-            <input
-              id="login-password"
-              type="password"
-              value={loginPassword}
-              onChange={(event) => setLoginPassword(event.target.value)}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              required
-            />
+            <a className="public-card public-card-register" href="/register">
+              <div className="public-card-icon">＋</div>
+              <div className="public-card-label">GET STARTED</div>
+              <h2>Create Account</h2>
+              <p>Register and create your own isolated application monitoring workspace.</p>
+              <span className="public-card-action">Register now →</span>
+            </a>
 
-            {loginError && <div className="login-error">{loginError}</div>}
-
-            <button type="submit" disabled={loginLoading}>
-              {loginLoading ? 'Authenticating...' : 'Sign In Securely'}
-            </button>
-          </form>
-
-          <div className="login-footer">
-            <ShieldCheck size={14} />
-            Protected administrator access
+            <a className="public-card public-card-admin" href="/admin">
+              <div className="public-card-icon">⌘</div>
+              <div className="public-card-label">AUTHORIZED ACCESS</div>
+              <h2>Admin Login</h2>
+              <p>Securely sign in to your existing INCIDENTRA monitoring workspace.</p>
+              <span className="public-card-action">Sign in →</span>
+            </a>
           </div>
-        </motion.div>
-      </div>
+        </section>
+
+        <footer className="public-footer">
+          <span>INCIDENTRA AI</span>
+          <span>Predict · Detect · Investigate · Resolve</span>
+        </footer>
+      </main>
     )
   }
   return (
@@ -1434,7 +1665,7 @@ function App() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <kbd>⌘ K</kbd>
+              <kbd>âŒ˜ K</kbd>
             </div>
 
             <div className={`system-status ${systemStatusColor}`}>
@@ -1577,7 +1808,7 @@ function App() {
                   <strong>
                     {overview.lastUpdated
                       ? overview.lastUpdated.toLocaleTimeString()
-                      : '—'}
+                      : 'â€”'}
                   </strong>
                 </div>
 
@@ -1615,7 +1846,7 @@ function App() {
                 <MetricCard
                   title="Discovered Applications"
                   value={
-                    overview.loading ? '—' : applicationNames.length
+                    overview.loading ? 'â€”' : applicationNames.length
                   }
                   icon={Network}
                   color="violet"
@@ -1626,7 +1857,7 @@ function App() {
                   title="Total Log Events"
                   value={
                     overview.loading
-                      ? '—'
+                      ? 'â€”'
                       : overview.totalLogs.toLocaleString()
                   }
                   icon={FileText}
@@ -1637,7 +1868,7 @@ function App() {
                 <MetricCard
                   title="Active Incidents"
                   value={
-                    overview.loading ? '—' : activeIncidents.length
+                    overview.loading ? 'â€”' : activeIncidents.length
                   }
                   icon={AlertCircle}
                   color="red"
@@ -2038,7 +2269,7 @@ function App() {
                     <div>
                       <strong>Knowledge Base</strong>
                       <span>
-                        {overview.ai?.knowledge_base?.documents ?? '—'} documents
+                        {overview.ai?.knowledge_base?.documents ?? 'â€”'} documents
                       </span>
                     </div>
 
@@ -2065,7 +2296,7 @@ function App() {
               {/* FOOTER */}
 
               <footer className="dashboard-footer">
-                <span>© 2026 INCIDENTRA AI. All rights reserved.</span>
+                <span>Â© 2026 INCIDENTRA AI. All rights reserved.</span>
 
                 <div>
                   <span>
@@ -2103,5 +2334,8 @@ function App() {
 }
 
 export default App
+
+
+
 
 
