@@ -23,3 +23,43 @@ __pycache__/
 *.log
 
 *_backup.*
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Credentials and private configuration
+secrets/
+credentials/
+*.pem
+*.key
+service-account*.json
+
+# Local development files
+*.log
+.DS_Store
+Thumbs.db
+
+# Local backups - never publish
+*.bak
+*.bak.*
+*.backup
+*.backup-*
+*.before-*
+*.before_*
+*.txt.backup
+README.backup.md
+
+# Local demo and diagnostic files
+INCIDENTRA_DEMO_DIAGNOSTICS.txt
+INCIDENTRA_FINAL_DEMO_CHECK.txt
+demo-inspection.txt
+
+# Local IDE configuration
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+
+ersrishiAEGIS-AI
