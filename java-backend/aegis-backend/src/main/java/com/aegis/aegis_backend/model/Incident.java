@@ -25,6 +25,14 @@ public class Incident {
     @Column(nullable = false, length = 3000)
     private String description;
 
+    // Original error text supplied when the incident is reported.
+    @Column(columnDefinition = "TEXT")
+    private String errorMessage;
+
+    // AI suggestion is stored separately from the user's final severity.
+    @Column(length = 20)
+    private String predictedSeverity;
+
     @Column(nullable = false, length = 20)
     private String severity;
 
@@ -100,6 +108,22 @@ public class Incident {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public String getPredictedSeverity() {
+        return predictedSeverity;
+    }
+
+    public void setPredictedSeverity(String predictedSeverity) {
+        this.predictedSeverity = predictedSeverity;
     }
 
     public String getSeverity() {

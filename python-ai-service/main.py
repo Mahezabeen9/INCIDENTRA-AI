@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 
 from ml_engine import anomaly_engine
-from severity_model import severity_engine
+from severity_model import SeverityClassificationEngine, severity_engine as default_severity_engine
 from knowledge_assistant import generate_answer
 from incident_agent import router as incident_agent_router
 
@@ -23,6 +23,29 @@ from incident_agent import router as incident_agent_router
 # =====================================================
 
 logger = logging.getLogger("incidentra.ai")
+
+# Optional local-only model selection. Production uses the default model
+# unless INCIDENTRA_SEVERITY_MODEL_PATH is explicitly configured.
+_configured_model_path = os.getenv("INCIDENTRA_SEVERITY_MODEL_PATH", "").strip()
+
+if _configured_model_path:
+    severity_engine = SeverityClassificationEngine(
+        model_path=_configured_model_path,
+        allow_training=False
+    )
+
+    if not severity_engine.is_trained:
+        raise RuntimeError(
+            "The configured severity model could not be loaded: "
+            + _configured_model_path
+        )
+
+    logger.warning(
+        "Using an explicitly configured read-only severity model: %s",
+        _configured_model_path
+    )
+else:
+    severity_engine = default_severity_engine
 
 APP_VERSION = "3.0.0"
 

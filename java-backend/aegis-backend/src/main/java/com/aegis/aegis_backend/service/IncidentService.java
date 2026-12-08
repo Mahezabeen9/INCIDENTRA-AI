@@ -35,7 +35,7 @@ public class IncidentService {
         this.pythonAiService = pythonAiService;
     }
 
-    // CREATE INCIDENT FOR A SPECIFIC APPLICATION
+    // Backwards-compatible creation method used by existing callers.
     public Incident createIncident(
             String application,
             String title,
@@ -43,13 +43,33 @@ public class IncidentService {
             String severity,
             Application applicationEntity) {
 
+        return createIncident(
+                application, title, description, null, null,
+                severity, "OPEN", applicationEntity
+        );
+    }
+
+    // Create an incident with its original error text, AI suggestion,
+    // user-confirmed severity, and selected lifecycle status.
+    public Incident createIncident(
+            String application,
+            String title,
+            String description,
+            String errorMessage,
+            String predictedSeverity,
+            String severity,
+            String status,
+            Application applicationEntity) {
+
         if (applicationEntity == null || !applicationEntity.isActive()) {
             throw new IllegalArgumentException("Invalid or inactive application");
         }
-
         validateLength(application, "Application name", 150);
         validateLength(title, "Incident title", 255);
         validateLength(description, "Incident description", 3000);
+        if (errorMessage != null && !errorMessage.isBlank()) {
+            validateLength(errorMessage, "Error message", 5000);
+        }
         validateLength(severity, "Incident severity", 20);
 
         Incident incident = new Incident();
@@ -57,15 +77,33 @@ public class IncidentService {
         incident.setApplicationEntity(applicationEntity);
         incident.setTitle(title.trim());
         incident.setDescription(description.trim());
+        incident.setErrorMessage(
+                errorMessage == null || errorMessage.isBlank() ? null : errorMessage.trim()
+        );
 
         String normalizedSeverity = severity.trim().toUpperCase(Locale.ROOT);
-
         if (!VALID_SEVERITIES.contains(normalizedSeverity)) {
             throw new IllegalArgumentException("Invalid incident severity");
         }
 
+        String normalizedPrediction = null;
+        if (predictedSeverity != null && !predictedSeverity.isBlank()) {
+            normalizedPrediction = predictedSeverity.trim().toUpperCase(Locale.ROOT);
+            if (!VALID_SEVERITIES.contains(normalizedPrediction)) {
+                throw new IllegalArgumentException("Invalid predicted severity");
+            }
+        }
+
+        String normalizedStatus = (status == null || status.isBlank())
+                ? "OPEN"
+                : status.trim().toUpperCase(Locale.ROOT);
+        if (!VALID_STATUSES.contains(normalizedStatus)) {
+            throw new IllegalArgumentException("Invalid incident status");
+        }
+
+        incident.setPredictedSeverity(normalizedPrediction);
         incident.setSeverity(normalizedSeverity);
-        incident.setStatus("OPEN");
+        incident.setStatus(normalizedStatus);
 
         return incidentRepository.save(incident);
     }

@@ -2,6 +2,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import logging
 import os
+import re
 import tempfile
 import threading
 import warnings
@@ -27,7 +28,7 @@ MODEL_PATH = Path(__file__).with_name("severity_model.joblib")
 logger = logging.getLogger("incidentra.severity")
 
 MODEL_VERSION = 2
-MODEL_SCHEMA_VERSION = 2
+MODEL_SCHEMA_VERSION = 3
 
 REQUIRED_CLASSES = {
     "LOW",
@@ -96,10 +97,45 @@ def get_message_template(message):
 # SEVERITY CLASSIFICATION ENGINE
 # =====================================================
 
+def normalize_v3_message(message):
+    message = str(message).strip()
+
+    contexts = [
+        "reported by the application monitoring service",
+        "observed during normal operating hours",
+        "detected during peak student activity",
+        "reported by the backend service",
+        "observed in production environment",
+        "recorded in application monitoring logs",
+        "during normal operating hours",
+        "while processing student requests",
+        "during peak application traffic",
+        "after the latest service restart",
+        "while handling concurrent requests",
+        "during scheduled background processing",
+        "after a configuration update",
+        "while communicating with the database",
+        "during a user session",
+        "while processing an API request",
+    ]
+
+    for context in sorted(contexts, key=len, reverse=True):
+        if message.lower().endswith(context.lower()):
+            message = message[:-len(context)].rstrip(" -")
+            break
+
+    message = message.lower()
+    message = re.sub(r"\s+", " ", message)
+    message = re.sub(r"[.!?,;:]+$", "", message)
+
+    return message.strip()
+
 class SeverityClassificationEngine:
 
-    def __init__(self):
+    def __init__(self, model_path=None, allow_training=True):
 
+        self.model_path = Path(model_path) if model_path is not None else MODEL_PATH
+        self.allow_training = allow_training
         self.model = None
         self.is_trained = False
 
@@ -180,7 +216,7 @@ class SeverityClassificationEngine:
 
     def _load_model(self):
 
-        if not MODEL_PATH.exists():
+        if not self.model_path.exists():
 
             logger.info(
                 "No saved severity model found."
@@ -192,7 +228,18 @@ class SeverityClassificationEngine:
 
             with self._lock:
 
-                saved_data = joblib.load(MODEL_PATH)
+                saved_data = joblib.load(self.model_path)
+
+                # V3 artifacts store metadata inside a nested dictionary.
+                # Normalize that format while retaining support for older artifacts.
+                if (
+                    isinstance(saved_data, dict)
+                    and isinstance(saved_data.get("metadata"), dict)
+                ):
+                    saved_data = {
+                        **saved_data["metadata"],
+                        "model": saved_data.get("model")
+                    }
 
                 # Support both the previous raw Pipeline format
                 # and the new metadata dictionary format.
@@ -567,6 +614,13 @@ class SeverityClassificationEngine:
 
     def train(self, logs):
 
+        if not self.allow_training:
+            return {
+                "status": "TRAINING_DISABLED",
+                "message": "Training is disabled for this read-only model.",
+                "model_saved": False
+            }
+
         if not isinstance(logs, list):
 
             return {
@@ -758,7 +812,7 @@ class SeverityClassificationEngine:
                 fd, temporary_path = tempfile.mkstemp(
                     suffix=".joblib",
                     prefix="incidentra_severity_",
-                    dir=str(MODEL_PATH.parent)
+                    dir=str(self.model_path.parent)
                 )
 
                 os.close(fd)
@@ -782,7 +836,7 @@ class SeverityClassificationEngine:
 
                 os.replace(
                     temporary_path,
-                    MODEL_PATH
+                    self.model_path
                 )
 
                 temporary_path = None
@@ -972,7 +1026,17 @@ class SeverityClassificationEngine:
 
             try:
 
-                text = f"{application} {message}"
+                try:
+                    model_version_number = int(self.model_version)
+                except (TypeError, ValueError):
+                    model_version_number = 0
+
+                if model_version_number >= 3:
+                    model_message = normalize_v3_message(message)
+                else:
+                    model_message = message
+
+                text = f"{application} {model_message}"
 
                 prediction = self.model.predict(
                     [text]
@@ -1074,7 +1138,7 @@ class SeverityClassificationEngine:
                     "schema_version"
                 ),
 
-                "model_exists": MODEL_PATH.exists(),
+                "model_exists": self.model_path.exists(),
 
                 "sklearn_version": self.model_metadata.get(
                     "sklearn_version"

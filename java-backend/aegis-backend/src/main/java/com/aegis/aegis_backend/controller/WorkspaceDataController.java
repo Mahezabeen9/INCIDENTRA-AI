@@ -80,15 +80,19 @@ public class WorkspaceDataController {
         String rawApplicationId = request.get("applicationId");
         String title = request.get("title");
         String description = request.get("description");
+        String errorMessage = request.get("errorMessage");
+        String predictedSeverity = request.get("predictedSeverity");
         String severity = request.get("severity");
+        String status = request.get("status");
 
         if (rawApplicationId == null || rawApplicationId.isBlank()
                 || title == null || title.isBlank()
                 || description == null || description.isBlank()
+                || errorMessage == null || errorMessage.isBlank()
                 || severity == null || severity.isBlank()) {
             return ResponseEntity.badRequest().body(
                     Map.of("error",
-                            "applicationId, title, description and severity are required"));
+                            "applicationId, title, description, errorMessage and severity are required"));
         }
 
         Long applicationId;
@@ -118,7 +122,10 @@ public class WorkspaceDataController {
                     application.getName(),
                     title,
                     description,
+                    errorMessage,
+                    predictedSeverity,
                     severity,
+                    status,
                     application
             );
 
