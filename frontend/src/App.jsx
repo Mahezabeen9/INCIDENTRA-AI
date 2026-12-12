@@ -1,4 +1,4 @@
-﻿import {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -1006,17 +1006,17 @@ function App() {
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
     const baseUrl = 'https://incidentra-frontend.onrender.com'
 
-    let title = 'INCIDENTRA AI | AI-Powered Application Monitoring'
+    let title = 'INCIDENTRA AI | Application Monitoring & AI Incident Management'
     let description =
-      'Monitor applications, detect anomalies, predict potential failures, and manage incidents with INCIDENTRA AI.'
+      'AI-powered application monitoring, anomaly detection, failure risk assessment, ML severity classification and automated incident management.'
     let shouldIndex = false
 
     if (path === '/' && !isAuthenticated) {
       shouldIndex = true
     } else if (path === '/demo' && !isAuthenticated) {
-      title = 'Product Demo | INCIDENTRA AI'
+      title = 'Application Monitoring Demo | INCIDENTRA AI'
       description =
-        'Explore INCIDENTRA AI features including application monitoring, anomaly detection, failure prediction, AI investigation, and incident management.'
+        'Explore INCIDENTRA AI application monitoring, machine learning anomaly detection, failure risk assessment and AI-assisted incident management.'
       shouldIndex = true
     } else if (path === '/admin') {
       title = 'Admin Login | INCIDENTRA AI'
@@ -1037,6 +1037,10 @@ function App() {
 
       if (!element) {
         element = document.createElement('meta')
+        const identity = selector.match(/meta\[(name|property)="([^"]+)"\]/)
+        if (identity) {
+          element.setAttribute(identity[1], identity[2])
+        }
         document.head.appendChild(element)
       }
 
