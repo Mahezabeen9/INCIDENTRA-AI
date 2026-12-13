@@ -65,7 +65,7 @@ function normalizeMarkdown(value) {
 }
 
 function formatDate(value) {
-  return value ? formatDateTime(value) : "—";
+  return value ? formatDateTime(value) : "ΓÇö";
 }
 
 const markdownComponents = {
@@ -160,6 +160,7 @@ export default function IncidentsPage() {
 
   // Manual incident creation and AI severity review state
   const [creating, setCreating] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [applications, setApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applicationsError, setApplicationsError] = useState("");
@@ -329,6 +330,7 @@ export default function IncidentsPage() {
         status: "OPEN",
       });
       setSeverityPrediction(null);
+      setShowCreateForm(false);
 
       setNotice(`Incident #${result.id} created successfully.`);
 
@@ -542,16 +544,25 @@ export default function IncidentsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => loadIncidents()}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-violet-500 disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowCreateForm((visible) => !visible)}
+            className="rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
+          >
+            {showCreateForm ? "Close Form" : "+ Create Incident"}
+          </button>
+          <button
+            onClick={() => loadIncidents()}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-violet-500 disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+        </div>
 
+        </div>
       {error && (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
           {error}
@@ -564,7 +575,7 @@ export default function IncidentsPage() {
         </div>
       )}
 
-      {/* Manual incident creation form */}
+      {showCreateForm && (
       <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6">
         <div className="mb-5">
           <h2 className="text-lg font-semibold text-white">
@@ -767,6 +778,7 @@ export default function IncidentsPage() {
           </button>
         </form>
       </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
@@ -906,7 +918,7 @@ export default function IncidentsPage() {
                   </td>
 
                   <td className="px-5 py-4 text-slate-300">
-                    {item.application || "—"}
+                    {item.application || "ΓÇö"}
                   </td>
 
                   <td className="px-5 py-4">
@@ -1013,7 +1025,7 @@ export default function IncidentsPage() {
               </div>
 
               <p className="mt-2 text-sm font-semibold text-white">
-                {selected.application || "—"}
+                {selected.application || "ΓÇö"}
               </p>
             </div>
 
@@ -1142,7 +1154,7 @@ export default function IncidentsPage() {
                       </p>
 
                       <p className="text-xs text-slate-500">
-                        Incident #{selected.id} ·{" "}
+                        Incident #{selected.id} ┬╖{" "}
                         {selected.application || "Application"}
                       </p>
                     </div>

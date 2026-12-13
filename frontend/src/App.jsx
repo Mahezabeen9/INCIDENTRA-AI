@@ -1,4 +1,4 @@
-﻿import {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -1001,7 +1001,81 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+    // Dynamic SEO metadata based on the current page
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    const baseUrl = 'https://incidentra-frontend.onrender.com'
 
+    let title = 'INCIDENTRA AI | Application Monitoring & AI Incident Management'
+    let description =
+      'AI-powered application monitoring, anomaly detection, failure risk assessment, ML severity classification and automated incident management.'
+    let shouldIndex = false
+
+    if (path === '/' && !isAuthenticated) {
+      shouldIndex = true
+    } else if (path === '/demo' && !isAuthenticated) {
+      title = 'Application Monitoring Demo | INCIDENTRA AI'
+      description =
+        'Explore INCIDENTRA AI application monitoring, machine learning anomaly detection, failure risk assessment and AI-assisted incident management.'
+      shouldIndex = true
+    } else if (path === '/admin') {
+      title = 'Admin Login | INCIDENTRA AI'
+    } else if (path === '/register') {
+      title = 'Create Account | INCIDENTRA AI'
+    } else if (path === '/demo-dashboard') {
+      title = 'Interactive Demo Dashboard | INCIDENTRA AI'
+    } else if (isAuthenticated) {
+      title = 'Monitoring Dashboard | INCIDENTRA AI'
+    }
+
+    const pageUrl = `${baseUrl}${path === '/' ? '/' : path}`
+
+    document.title = title
+
+    const setMeta = (selector, attribute, value) => {
+      let element = document.querySelector(selector)
+
+      if (!element) {
+        element = document.createElement('meta')
+        const identity = selector.match(/meta\[(name|property)="([^"]+)"\]/)
+        if (identity) {
+          element.setAttribute(identity[1], identity[2])
+        }
+        document.head.appendChild(element)
+      }
+
+      element.setAttribute(attribute, value)
+    }
+
+    setMeta('meta[name="description"]', 'content', description)
+
+    setMeta(
+      'meta[name="robots"]',
+      'content',
+      shouldIndex ? 'index, follow' : 'noindex, nofollow'
+    )
+
+    setMeta('meta[property="og:title"]', 'content', title)
+    setMeta('meta[property="og:description"]', 'content', description)
+    setMeta('meta[property="og:url"]', 'content', pageUrl)
+
+    setMeta('meta[name="twitter:title"]', 'content', title)
+    setMeta('meta[name="twitter:description"]', 'content', description)
+
+    let canonical = document.querySelector('link[rel="canonical"]')
+
+    if (shouldIndex) {
+      if (!canonical) {
+        canonical = document.createElement('link')
+        canonical.rel = 'canonical'
+        document.head.appendChild(canonical)
+      }
+
+      canonical.href = pageUrl
+    } else if (canonical) {
+      canonical.remove()
+    }
+  }, [isAuthenticated])
   const [overview, setOverview] = useState({
     loading: true,
     backend: null,
