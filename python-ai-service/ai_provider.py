@@ -1,6 +1,9 @@
 import os
 import time
 import requests
+import threading
+from datetime import datetime, timezone
+from functools import wraps
 
 AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama").strip().lower()
 
@@ -28,74 +31,155 @@ GEMINI_URL = (
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
+# Track real generation outcomes without extra provider requests.
+_provider_lock = threading.Lock()
+_provider_state = {
+    "success": None,
+    "checked_at": None,
+    "checked_monotonic": None,
+    "error_type": None
+}
+
+PROVIDER_VERIFICATION_TTL = 900
+
+
+def track_provider_result(function):
+
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+
+        try:
+            result = function(*args, **kwargs)
+
+        except Exception as error:
+            with _provider_lock:
+                _provider_state.update({
+                    "success": False,
+                    "checked_at": datetime.now(timezone.utc).isoformat(),
+                    "checked_monotonic": time.monotonic(),
+                    "error_type": type(error).__name__
+                })
+            raise
+
+        with _provider_lock:
+            _provider_state.update({
+                "success": True,
+                "checked_at": datetime.now(timezone.utc).isoformat(),
+                "checked_monotonic": time.monotonic(),
+                "error_type": None
+            })
+
+        return result
+
+    return wrapped
+
+
+
+
+MAX_PROVIDER_ATTEMPTS = 3
+MAX_PROVIDER_BUDGET = 90.0
+MAX_CONNECT_TIMEOUT = 5.0
+MAX_READ_TIMEOUT = 30.0
+MAX_RETRY_DELAY = 10.0
+
 
 def post_with_retry(url, headers, payload, timeout, provider):
 
-    max_attempts = 3
+    budget = min(float(timeout), MAX_PROVIDER_BUDGET)
 
-    for attempt in range(1, max_attempts + 1):
+    if not 0 < budget <= MAX_PROVIDER_BUDGET:
+        raise ValueError("Invalid provider timeout.")
+
+    deadline = time.monotonic() + budget
+    last_error = None
+
+    for attempt in range(1, MAX_PROVIDER_ATTEMPTS + 1):
+
+        remaining = deadline - time.monotonic()
+
+        if remaining <= 0.1:
+            break
+
+        connect_timeout = min(MAX_CONNECT_TIMEOUT, remaining / 2)
+        read_timeout = min(
+            MAX_READ_TIMEOUT,
+            remaining - connect_timeout
+        )
+
+        delay = min(2 ** attempt, MAX_RETRY_DELAY)
 
         try:
             response = requests.post(
                 url,
                 headers=headers,
                 json=payload,
-                timeout=timeout
+                timeout=(connect_timeout, read_timeout)
             )
 
-            if response.status_code in RETRYABLE_STATUS_CODES:
+        except requests.Timeout:
+            last_error = requests.Timeout(
+                f"{provider} request timed out."
+            )
 
-                if attempt < max_attempts:
+        except requests.ConnectionError:
+            last_error = RuntimeError(
+                f"{provider} connection failed."
+            )
 
-                    retry_after = response.headers.get("Retry-After")
+        else:
+            status = response.status_code
 
-                    try:
-                        delay = min(float(retry_after), 30) if retry_after else 2 ** attempt
-                    except ValueError:
-                        delay = 2 ** attempt
+            if 200 <= status < 300:
+                return response
 
-                    print(
-                        f"{provider} returned HTTP "
-                        f"{response.status_code}. "
-                        f"Retrying in {delay} seconds "
-                        f"({attempt}/{max_attempts})."
-                    )
-
-                    time.sleep(delay)
-                    continue
-
-            response.raise_for_status()
-            return response
-
-        except (requests.Timeout, requests.ConnectionError) as error:
-
-            if attempt == max_attempts:
+            if "user location is not supported" in response.text.lower():
                 raise RuntimeError(
-                    f"{provider} connection failed after "
-                    f"{max_attempts} attempts."
-                ) from error
+                    f"{provider}: User location is not supported."
+                )
 
-            delay = 2 ** attempt
-
-            print(
-                f"{provider} connection error. "
-                f"Retrying in {delay} seconds."
+            last_error = RuntimeError(
+                f"{provider} returned HTTP {status}"
             )
 
-            time.sleep(delay)
+            if status not in RETRYABLE_STATUS_CODES:
+                raise last_error
 
-        except requests.HTTPError as error:
+            retry_after = response.headers.get("Retry-After")
 
-            raise RuntimeError(
-                f"{provider} returned HTTP "
-                f"{response.status_code}: {response.text[:1000]}"
-            ) from error
+            if retry_after:
+                try:
+                    delay = max(
+                        0.0,
+                        min(float(retry_after), MAX_RETRY_DELAY)
+                    )
+                except ValueError:
+                    pass
 
-    raise RuntimeError(
-        f"{provider} request failed after {max_attempts} attempts."
+        if attempt == MAX_PROVIDER_ATTEMPTS:
+            break
+
+        remaining = deadline - time.monotonic()
+
+        if remaining <= delay + 0.1:
+            break
+
+        print(
+            f"{provider} temporary request failure. "
+            f"Retrying in {delay} seconds "
+            f"({attempt}/{MAX_PROVIDER_ATTEMPTS})."
+        )
+
+        time.sleep(delay)
+
+    if last_error is not None:
+        raise last_error
+
+    raise requests.Timeout(
+        f"{provider} retry budget exhausted."
     )
 
 
+@track_provider_result
 def generate_text(prompt, timeout=180, temperature=0.2, max_tokens=1200):
 
     if AI_PROVIDER == "ollama":
@@ -169,21 +253,54 @@ def generate_text(prompt, timeout=180, temperature=0.2, max_tokens=1200):
 def get_provider_status():
 
     if AI_PROVIDER == "gemini":
+        configured = bool(GEMINI_API_KEY and GEMINI_MODEL)
+        model = GEMINI_MODEL
 
-        return {
-            "provider": "gemini",
-            "available": bool(GEMINI_API_KEY),
-            "model": GEMINI_MODEL,
-            "message": (
-                "Gemini is configured."
-                if GEMINI_API_KEY
-                else "Gemini API key is missing."
-            )
-        }
+    elif AI_PROVIDER == "ollama":
+        configured = bool(
+            OLLAMA_MODEL and
+            OLLAMA_URL.startswith(("http://", "https://"))
+        )
+        model = OLLAMA_MODEL
+
+    else:
+        configured = False
+        model = None
+
+    with _provider_lock:
+        state = dict(_provider_state)
+
+    if not configured:
+        status = "NOT_CONFIGURED"
+        message = "AI provider configuration is incomplete."
+
+    elif state["success"] is None:
+        status = "CONFIGURED"
+        message = "Provider configured. Generation not yet verified."
+
+    elif state["success"] is False:
+        status = "UNAVAILABLE"
+        message = "The latest AI generation request failed."
+
+    elif (
+        time.monotonic() - state["checked_monotonic"]
+        > PROVIDER_VERIFICATION_TTL
+    ):
+        status = "STALE"
+        message = "Previous successful verification is outdated."
+
+    else:
+        status = "VERIFIED"
+        message = "Recent AI generation completed successfully."
 
     return {
-        "provider": "ollama",
-        "available": True,
-        "model": OLLAMA_MODEL,
-        "message": "Ollama is configured."
+        "provider": AI_PROVIDER,
+        "model": model,
+        "configured": configured,
+        "available": configured and status != "UNAVAILABLE",
+        "verified": status == "VERIFIED",
+        "status": status,
+        "last_checked_at": state["checked_at"],
+        "last_error_type": state["error_type"],
+        "message": message
     }

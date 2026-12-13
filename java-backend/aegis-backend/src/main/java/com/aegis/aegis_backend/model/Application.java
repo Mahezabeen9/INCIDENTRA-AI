@@ -1,5 +1,7 @@
 package com.aegis.aegis_backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
@@ -45,6 +47,7 @@ public class Application {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
+    @JsonIgnore
     public String getApiKeyHash() { return apiKeyHash; }
     public void setApiKeyHash(String apiKeyHash) {
         this.apiKeyHash = apiKeyHash;
@@ -53,6 +56,7 @@ public class Application {
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
 
+    @JsonIgnore
     public Workspace getWorkspace() { return workspace; }
     public void setWorkspace(Workspace workspace) {
         this.workspace = workspace;

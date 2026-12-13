@@ -35,7 +35,7 @@ public class IncidentService {
         this.pythonAiService = pythonAiService;
     }
 
-    // CREATE INCIDENT FOR A SPECIFIC APPLICATION
+    // Backwards-compatible creation method used by existing callers.
     public Incident createIncident(
             String application,
             String title,
@@ -43,13 +43,33 @@ public class IncidentService {
             String severity,
             Application applicationEntity) {
 
+        return createIncident(
+                application, title, description, null, null,
+                severity, "OPEN", applicationEntity
+        );
+    }
+
+    // Create an incident with its original error text, AI suggestion,
+    // user-confirmed severity, and selected lifecycle status.
+    public Incident createIncident(
+            String application,
+            String title,
+            String description,
+            String errorMessage,
+            String predictedSeverity,
+            String severity,
+            String status,
+            Application applicationEntity) {
+
         if (applicationEntity == null || !applicationEntity.isActive()) {
             throw new IllegalArgumentException("Invalid or inactive application");
         }
-
         validateLength(application, "Application name", 150);
         validateLength(title, "Incident title", 255);
         validateLength(description, "Incident description", 3000);
+        if (errorMessage != null && !errorMessage.isBlank()) {
+            validateLength(errorMessage, "Error message", 5000);
+        }
         validateLength(severity, "Incident severity", 20);
 
         Incident incident = new Incident();
@@ -57,15 +77,33 @@ public class IncidentService {
         incident.setApplicationEntity(applicationEntity);
         incident.setTitle(title.trim());
         incident.setDescription(description.trim());
+        incident.setErrorMessage(
+                errorMessage == null || errorMessage.isBlank() ? null : errorMessage.trim()
+        );
 
         String normalizedSeverity = severity.trim().toUpperCase(Locale.ROOT);
-
         if (!VALID_SEVERITIES.contains(normalizedSeverity)) {
             throw new IllegalArgumentException("Invalid incident severity");
         }
 
+        String normalizedPrediction = null;
+        if (predictedSeverity != null && !predictedSeverity.isBlank()) {
+            normalizedPrediction = predictedSeverity.trim().toUpperCase(Locale.ROOT);
+            if (!VALID_SEVERITIES.contains(normalizedPrediction)) {
+                throw new IllegalArgumentException("Invalid predicted severity");
+            }
+        }
+
+        String normalizedStatus = "OPEN";
+        if (status != null && !status.isBlank()
+                && !"OPEN".equalsIgnoreCase(status.trim())) {
+            throw new IllegalArgumentException(
+                    "New incidents must start with OPEN status");
+        }
+
+        incident.setPredictedSeverity(normalizedPrediction);
         incident.setSeverity(normalizedSeverity);
-        incident.setStatus("OPEN");
+        incident.setStatus(normalizedStatus);
 
         return incidentRepository.save(incident);
     }
@@ -268,13 +306,21 @@ public long countAllIncidents() {
             );
         }
 
-        incident.setStatus("INVESTIGATING");
-        incidentRepository.save(incident);
+        String existingReport = incident.getInvestigationReport();
+
+        boolean hasExistingReport =
+                existingReport != null && !existingReport.isBlank();
+
+        String errorMessage = incident.getErrorMessage();
+
+        if (errorMessage == null || errorMessage.isBlank()) {
+            errorMessage = incident.getDescription();
+        }
 
         Map<String, Object> aiResponse =
                 pythonAiService.investigateIncident(
                         incident.getApplication(),
-                        incident.getDescription(),
+                        errorMessage,
                         incident.getSeverity()
                 );
 
@@ -287,15 +333,51 @@ public long countAllIncidents() {
 
         Object report = aiResponse.get("agent_report");
 
-        if (report == null || report.toString().isBlank()) {
+        if (!(report instanceof String reportText)
+                || reportText.isBlank()
+                || reportText.length() > 30000) {
             throw new IllegalStateException(
-                    "AI investigation report was not generated"
+                    "AI investigation report was not generated or is invalid"
             );
         }
 
-        incident.setInvestigationReport(report.toString());
+        String investigationType = String.valueOf(
+                aiResponse.get("investigation_type")
+        );
 
-        // Store investigation timestamp explicitly in UTC
+        boolean fallback = "RULE_BASED_FALLBACK"
+                .equalsIgnoreCase(investigationType);
+
+        boolean generative = "GENERATIVE_AI"
+                .equalsIgnoreCase(investigationType);
+
+        if (!fallback && !generative) {
+            throw new IllegalStateException(
+                    "Unknown investigation report type"
+            );
+        }
+
+        // Preserve previously saved reports when the AI provider fails.
+        if (fallback && hasExistingReport) {
+            throw new IllegalStateException(
+                    "AI provider unavailable. Existing investigation report preserved."
+            );
+        }
+
+        if (fallback) {
+            reportText =
+                    "> **RULE-BASED FALLBACK REPORT**\n"
+                    + "> Generative AI was unavailable. "
+                    + "The following findings are preliminary "
+                    + "and require verification.\n\n"
+                    + reportText;
+        }
+
+        // Update incident state only after receiving a valid report.
+        incident.setStatus("INVESTIGATING");
+
+        incident.setInvestigationReport(reportText);
+
         incident.setInvestigatedAt(
                 LocalDateTime.now(ZoneOffset.UTC)
         );

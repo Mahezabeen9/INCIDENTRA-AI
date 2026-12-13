@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 
 from ml_engine import anomaly_engine
-from severity_model import severity_engine
+from severity_model import SeverityClassificationEngine, severity_engine as default_severity_engine
 from knowledge_assistant import generate_answer
 from incident_agent import router as incident_agent_router
 
@@ -23,6 +23,30 @@ from incident_agent import router as incident_agent_router
 # =====================================================
 
 logger = logging.getLogger("incidentra.ai")
+
+# Optional read-only severity candidate.
+# Preserve the default model unless explicitly configured.
+_configured_model_path = os.getenv(
+    "INCIDENTRA_SEVERITY_MODEL_PATH", ""
+).strip()
+
+severity_engine = default_severity_engine
+
+if _configured_model_path:
+    candidate_engine = SeverityClassificationEngine(
+        model_path=_configured_model_path,
+        allow_training=False
+    )
+
+    if candidate_engine.is_trained:
+        severity_engine = candidate_engine
+        logger.info("Configured severity candidate loaded.")
+    else:
+        logger.error(
+            "Configured severity candidate unavailable. "
+            "Using the default severity engine."
+        )
+
 
 APP_VERSION = "3.0.0"
 

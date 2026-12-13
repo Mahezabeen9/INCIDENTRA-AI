@@ -1,5 +1,5 @@
 import { authFetch } from './api'
-import { useState } from 'react'
+import { useEffect,  useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   BrainCircuit,
@@ -23,16 +23,69 @@ const severityConfig = {
 }
 
 export default function SeverityClassificationPage() {
-  const [application, setApplication] = useState('CVR-CampusConnect')
+  const [application, setApplication] = useState('')
+  const [applications, setApplications] = useState([])
+  const [appsLoading, setAppsLoading] = useState(true)
+  const [appsError, setAppsError] = useState('')
   const [message, setMessage] = useState('')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
+    const controller = new AbortController()
+
+    const loadApplications = async () => {
+      try {
+        const response = await authFetch(
+          `${API_BASE}/api/applications`,
+          { signal: controller.signal }
+        )
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+
+        const data = await response.json()
+        const records = Array.isArray(data) ? data : data.applications
+
+        if (!Array.isArray(records)) {
+          throw new Error('Invalid application response')
+        }
+
+        const activeApps = records.filter(app => app.active === true)
+
+        if (cancelled) return
+
+        setApplications(activeApps)
+
+        if (activeApps.length === 1) {
+          setApplication(String(activeApps[0].id))
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAppsError(`Unable to load applications: ${err.message}`)
+        }
+      } finally {
+        if (!cancelled) setAppsLoading(false)
+      }
+    }
+
+    loadApplications()
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [])
+
   const classify = async (event) => {
     event.preventDefault()
 
-    if (!application.trim() || !message.trim()) {
+    if (loading || appsLoading || appsError) return
+
+    if (!applications.some(app => String(app.id) === application) || !message.trim()) {
       setError('Application name and error message are required.')
       return
     }
@@ -42,11 +95,11 @@ export default function SeverityClassificationPage() {
     setResult(null)
 
     try {
-      const response = await authFetch(`${API_BASE}/api/ai/classify`, {
+      const response = await authFetch(`${API_BASE}/api/workspace/incidents/classify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          application: application.trim(),
+          applicationId: Number(application),
           message: message.trim(),
         }),
       })
@@ -174,28 +227,60 @@ export default function SeverityClassificationPage() {
         <div className="classification-grid">
           <section className="classification-panel">
             <h3>Classification Input</h3>
-            <p>Provide an application name and describe the failure you want the model to assess.</p>
+            <p>Select a registered application and describe the failure you want the model to assess.</p>
 
             <form onSubmit={classify}>
               <label htmlFor="severity-app">Application Name</label>
-              <input
+              <select
                 id="severity-app"
                 value={application}
-                onChange={(e) => setApplication(e.target.value)}
-                placeholder="e.g. CVR-CampusConnect"
+                onChange={(e) => {
+                  setApplication(e.target.value)
+                  setResult(null)
+                  setError('')
+                }}
+                disabled={loading || appsLoading || !!appsError || applications.length === 0}
                 required
-              />
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  background: '#0f172a',
+                  color: '#ffffff',
+                  border: '1px solid #334155',
+                  borderRadius: '10px'
+                }}
+              >
+                <option value="">
+                  {appsLoading ? 'Loading applications...' : 'Select an application'}
+                </option>
+
+                {applications.map(app => (
+                  <option key={app.id} value={String(app.id)}>
+                    {app.name}
+                  </option>
+                ))}
+              </select>
+
+              {appsError && (
+                <p style={{color: '#f87171'}}>{appsError}</p>
+              )}
+
+              {!appsLoading && !appsError && applications.length === 0 && (
+                <p>Register an active application from the Applications page first.</p>
+              )}
 
               <label htmlFor="severity-message">Error Message</label>
               <textarea
                 id="severity-message"
+                maxLength={5000}
+                disabled={loading}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="e.g. Database connection failed repeatedly"
                 required
               />
 
-              <button className="classify-button" type="submit" disabled={loading}>
+              <button className="classify-button" type="submit" disabled={loading || appsLoading || !!appsError || !application || !message.trim()}>
                 {loading ? <Loader2 size={17} className="animate-spin"/> : <Activity size={17}/>}
                 {loading ? 'Analyzing error...' : 'Classify Severity'}
                 {!loading && <ArrowRight size={16}/>}

@@ -184,7 +184,27 @@ export default function IncidentsPage() {
   const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
   const [showCreateForm, setShowCreateForm] = useState(false)
-  const [newIncident, setNewIncident] = useState({ applicationId: '', title: '', description: '', severity: 'MEDIUM' })
+  const [registeredApps, setRegisteredApps] = useState([])
+  const [appsLoading, setAppsLoading] = useState(true)
+  const [appsError, setAppsError] = useState('')
+  const [newIncident, setNewIncident] = useState({
+    applicationId: '',
+    title: '',
+    description: '',
+    errorMessage: '',
+    severity: 'MEDIUM'
+  })
+
+  const [predictingSeverity, setPredictingSeverity] = useState(false)
+  const [severityPrediction, setSeverityPrediction] = useState(null)
+  const [predictionError, setPredictionError] = useState('')
+
+  const activePrediction =
+    severityPrediction &&
+    severityPrediction.applicationId === newIncident.applicationId &&
+    severityPrediction.message === newIncident.errorMessage.trim()
+      ? severityPrediction
+      : null
 
   const loadIncidents = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true)
@@ -222,6 +242,125 @@ export default function IncidentsPage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!showCreateForm) return
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    setAppsLoading(true)
+    setAppsError('')
+    setSeverityPrediction(null)
+    setPredictionError('')
+
+    const loadApplications = async () => {
+      try {
+        const response = await authFetch(
+          `${API_BASE}/api/applications`,
+          { signal: controller.signal }
+        )
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+
+        const data = await response.json()
+        const records = Array.isArray(data) ? data : data.applications
+
+        if (!Array.isArray(records)) {
+          throw new Error('Invalid application response')
+        }
+
+        const activeApps = records.filter(app => app.active === true)
+
+        if (cancelled) return
+
+        setRegisteredApps(activeApps)
+
+        setNewIncident(previous => ({
+          ...previous,
+          applicationId: activeApps.some(
+            app => String(app.id) === previous.applicationId
+          )
+            ? previous.applicationId
+            : activeApps.length === 1
+              ? String(activeApps[0].id)
+              : ''
+        }))
+      } catch (err) {
+        if (!cancelled) {
+          setRegisteredApps([])
+          setNewIncident(previous => ({
+            ...previous,
+            applicationId: ''
+          }))
+          setAppsError(`Unable to load applications: ${err.message}`)
+        }
+      } finally {
+        if (!cancelled) setAppsLoading(false)
+      }
+    }
+
+    loadApplications()
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [showCreateForm])
+
+  const predictIncidentSeverity = async () => {
+    if (predictingSeverity || creating || appsLoading || appsError) return
+
+    const applicationId = newIncident.applicationId
+    const message = newIncident.errorMessage.trim()
+
+    setPredictionError('')
+    setSeverityPrediction(null)
+
+    if (!applicationId || !message) {
+      setPredictionError('Select an application and enter an error message first.')
+      return
+    }
+
+    setPredictingSeverity(true)
+
+    try {
+      const response = await authFetch(
+        `${API_BASE}/api/workspace/incidents/classify`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ applicationId, message })
+        }
+      )
+
+      const result = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(result.error || `Prediction failed (HTTP ${response.status})`)
+      }
+
+      if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(result.predicted_severity)) {
+        throw new Error('Invalid severity prediction received.')
+      }
+
+      setSeverityPrediction({
+        applicationId,
+        message,
+        severity: result.predicted_severity,
+        modelVersion: result.model_version
+      })
+
+    } catch (err) {
+      setPredictionError(
+        `${err.message}. You can still select severity manually.`
+      )
+    } finally {
+      setPredictingSeverity(false)
+    }
+  }
+
   // Create a manual incident in the authenticated workspace
   const createIncident = async (event) => {
     event.preventDefault();
@@ -242,6 +381,7 @@ export default function IncidentsPage() {
           applicationId: newIncident.applicationId,
           title: newIncident.title.trim(),
           description: newIncident.description.trim(),
+          errorMessage: newIncident.errorMessage.trim(),
           severity: newIncident.severity,
         }),
       });
@@ -258,9 +398,12 @@ export default function IncidentsPage() {
         applicationId: "",
         title: "",
         description: "",
+        errorMessage: "",
         severity: "MEDIUM",
       });
 
+      setSeverityPrediction(null)
+      setPredictionError('')
       setShowCreateForm(false)
       setNotice(`Incident #${result.id} created successfully.`)
 
@@ -521,25 +664,132 @@ export default function IncidentsPage() {
         </div>
 
         <form onSubmit={createIncident} className="space-y-4">
+
+          <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+            <label className="mb-2 block text-sm font-semibold text-violet-300">
+              AI Severity Intelligence
+            </label>
+
+            <p className="mb-3 text-xs text-slate-400">
+              Select an application below and provide the original error message
+              to receive an AI severity recommendation.
+            </p>
+
+            <textarea
+              rows={4}
+              maxLength={5000}
+              value={newIncident.errorMessage}
+              disabled={predictingSeverity || creating}
+              onChange={(event) => {
+                setSeverityPrediction(null)
+                setPredictionError('')
+                setNewIncident(previous => ({
+                  ...previous,
+                  errorMessage: event.target.value
+                }))
+              }}
+              placeholder="Example: Database connections repeatedly failing"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
+            />
+
+            <div className="mt-2 text-right text-xs text-slate-500">
+              {newIncident.errorMessage.length}/5000
+            </div>
+
+            <button
+              type="button"
+              onClick={predictIncidentSeverity}
+              disabled={
+                predictingSeverity ||
+                creating ||
+                appsLoading ||
+                  !!appsError ||
+                  !newIncident.applicationId ||
+                !newIncident.errorMessage.trim()
+              }
+              className="mt-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-300 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {predictingSeverity ? 'Analyzing severity...' : 'Predict Severity with AI'}
+            </button>
+
+            {predictionError && (
+              <p className="mt-3 text-sm text-amber-300">
+                {predictionError}
+              </p>
+            )}
+
+            {activePrediction && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                  AI Recommended Severity
+                </p>
+
+                <p className="mt-1 text-xl font-bold text-white">
+                  {activePrediction.severity}
+                </p>
+
+                {activePrediction.modelVersion != null && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    Model version: {activePrediction.modelVersion}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={creating}
+                  onClick={() => setNewIncident(previous => ({
+                    ...previous,
+                    severity: activePrediction.severity
+                  }))}
+                  className="mt-3 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Apply Recommended Severity
+                </button>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  You can override this recommendation using the severity selector.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
-                Application ID
-              </label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={newIncident.applicationId}
-                onChange={(event) =>
-                  setNewIncident((previous) => ({
-                    ...previous,
-                    applicationId: event.target.value,
-                  }))
-                }
-                placeholder="Enter application ID"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
-              />
+              <label className="mb-2 block text-sm text-slate-300">Select Application</label>
+              <select
+                  required
+                  disabled={appsLoading || !!appsError || predictingSeverity || creating || registeredApps.length === 0}
+                  value={newIncident.applicationId}
+                  onChange={(event) => {
+                    setSeverityPrediction(null)
+                    setPredictionError('')
+                    setNewIncident(previous => ({
+                      ...previous,
+                      applicationId: event.target.value
+                    }))
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500 disabled:opacity-50"
+                >
+                  <option value="">
+                    {appsLoading ? 'Loading applications...' : 'Select an application'}
+                  </option>
+
+                  {registeredApps.map(app => (
+                    <option key={app.id} value={String(app.id)}>
+                      {app.name}
+                    </option>
+                  ))}
+                </select>
+
+                {appsError && (
+                  <p className="mt-2 text-xs text-red-400">{appsError}</p>
+                )}
+
+                {!appsLoading && !appsError && registeredApps.length === 0 && (
+                  <p className="mt-2 text-xs text-amber-400">
+                    Register an active application from the Applications page first.
+                  </p>
+                )}
             </div>
 
             <div>
@@ -606,7 +856,15 @@ export default function IncidentsPage() {
 
           <button
             type="submit"
-            disabled={creating}
+            disabled={
+                creating ||
+                predictingSeverity ||
+                appsLoading ||
+                !!appsError ||
+                !registeredApps.some(
+                  app => String(app.id) === newIncident.applicationId
+                )
+              }
             className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {creating ? "Creating Incident..." : "+ Create Incident"}
@@ -883,6 +1141,106 @@ export default function IncidentsPage() {
                 </p>
               </div>
             </div>
+
+            <section className="mt-6 rounded-2xl border border-violet-500/20 bg-violet-500/5 p-5">
+              <div className="flex items-center gap-2">
+                <BrainCircuit size={19} className="text-violet-400" />
+                <h3 className="text-sm font-semibold tracking-wide text-violet-300">
+                  AI SEVERITY ASSESSMENT
+                </h3>
+              </div>
+
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Stored machine learning recommendation compared with the current incident severity.
+              </p>
+
+              {(() => {
+                const allowed = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+
+                const prediction = String(
+                  selected.predictedSeverity ??
+                  selected.predicted_severity ??
+                  ''
+                ).trim().toUpperCase()
+
+                const finalSeverity = String(
+                  selected.severity ?? ''
+                ).trim().toUpperCase()
+
+                const hasPrediction = allowed.includes(prediction)
+                const hasFinalSeverity = allowed.includes(finalSeverity)
+
+                const originalError = String(
+                  selected.errorMessage ??
+                  selected.error_message ??
+                  ''
+                ).trim()
+
+                return (
+                  <>
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                        <p className="text-xs text-slate-400">
+                          AI Recommended Severity
+                        </p>
+
+                        <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${
+                          hasPrediction
+                            ? severityStyle[prediction]
+                            : 'border-slate-700 bg-slate-800 text-slate-400'
+                        }`}>
+                          {hasPrediction ? prediction : 'Not assessed'}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                        <p className="text-xs text-slate-400">
+                          Final Incident Severity
+                        </p>
+
+                        <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${
+                          hasFinalSeverity
+                            ? severityStyle[finalSeverity]
+                            : 'border-slate-700 bg-slate-800 text-slate-400'
+                        }`}>
+                          {hasFinalSeverity ? finalSeverity : 'Unavailable'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-xs leading-5">
+                      {!hasPrediction ? (
+                        <p className="text-slate-400">
+                          No stored ML severity recommendation is available for this incident.
+                        </p>
+                      ) : !hasFinalSeverity ? (
+                        <p className="text-slate-400">
+                          Final severity is unavailable for comparison.
+                        </p>
+                      ) : prediction === finalSeverity ? (
+                        <p className="text-emerald-400">
+                          Final severity matches the AI recommendation.
+                        </p>
+                      ) : (
+                        <p className="text-amber-300">
+                          Final severity differs from the AI recommendation.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4">
+                      <p className="text-xs font-semibold tracking-wide text-slate-400">
+                        ORIGINAL ERROR MESSAGE
+                      </p>
+
+                      <div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950/70 p-4 font-mono text-xs leading-6 text-slate-300">
+                        {originalError || 'No original error message recorded.'}
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+            </section>
 
             <div className="mt-7 border-t border-slate-800 pt-6">
               <div className="flex flex-wrap items-center justify-between gap-3">

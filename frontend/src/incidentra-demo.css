@@ -1,0 +1,110 @@
+
+/* INCIDENTRA LIVE DEMO CARD */
+.incidentra-demo-card {
+    margin: 22px 0;
+    padding: 28px;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 20px;
+    background: linear-gradient(135deg, #101e35, #111827);
+    color: #e2e8f0;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+}
+
+.incidentra-demo-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.incidentra-demo-kicker {
+    color: #38bdf8;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    margin-bottom: 10px;
+}
+
+.incidentra-demo-heading h2 {
+    font-size: 24px;
+    font-weight: 750;
+    color: #f8fafc;
+    margin-bottom: 10px;
+}
+
+.incidentra-demo-card p {
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.incidentra-demo-badge {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    color: #67e8f9;
+    border-radius: 30px;
+    padding: 8px 13px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.incidentra-demo-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 24px 0;
+}
+
+.incidentra-demo-steps > div {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(148, 163, 184, 0.13);
+    padding: 18px;
+    border-radius: 14px;
+}
+
+.incidentra-demo-steps span {
+    display: block;
+    color: #38bdf8;
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+
+.incidentra-demo-steps strong {
+    display: block;
+    color: #f1f5f9;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.incidentra-demo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.incidentra-demo-actions a {
+    text-decoration: none;
+}
+
+.incidentra-demo-url {
+    margin-top: 16px;
+    color: #94a3b8;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+    .incidentra-demo-steps {
+        grid-template-columns: 1fr;
+    }
+
+    .incidentra-demo-heading {
+        flex-direction: column;
+    }
+
+    .incidentra-demo-card {
+        padding: 20px;
+    }
+}
