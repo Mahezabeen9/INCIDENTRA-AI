@@ -24,28 +24,28 @@ from incident_agent import router as incident_agent_router
 
 logger = logging.getLogger("incidentra.ai")
 
-# Optional local-only model selection. Production uses the default model
-# unless INCIDENTRA_SEVERITY_MODEL_PATH is explicitly configured.
-_configured_model_path = os.getenv("INCIDENTRA_SEVERITY_MODEL_PATH", "").strip()
+# Optional read-only severity candidate.
+# Preserve the default model unless explicitly configured.
+_configured_model_path = os.getenv(
+    "INCIDENTRA_SEVERITY_MODEL_PATH", ""
+).strip()
+
+severity_engine = default_severity_engine
 
 if _configured_model_path:
-    severity_engine = SeverityClassificationEngine(
+    candidate_engine = SeverityClassificationEngine(
         model_path=_configured_model_path,
         allow_training=False
     )
 
-    if not severity_engine.is_trained:
-        raise RuntimeError(
-            "The configured severity model could not be loaded: "
-            + _configured_model_path
+    if candidate_engine.is_trained:
+        severity_engine = candidate_engine
+        logger.info("Configured severity candidate loaded.")
+    else:
+        logger.error(
+            "Configured severity candidate unavailable. "
+            "Using the default severity engine."
         )
-
-    logger.warning(
-        "Using an explicitly configured read-only severity model: %s",
-        _configured_model_path
-    )
-else:
-    severity_engine = default_severity_engine
 
 APP_VERSION = "3.0.0"
 

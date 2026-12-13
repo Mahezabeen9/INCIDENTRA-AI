@@ -1,8 +1,8 @@
-import { authFetch } from "./api";
+import { authFetch } from './api'
 
-import { useCallback, useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useCallback, useEffect, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,54 +18,65 @@ import {
   CalendarClock,
   Server,
   BrainCircuit,
-} from "lucide-react";
+} from 'lucide-react'
 
-import { formatDateTime } from "./utils/dateTime";
+import { formatDateTime } from './utils/dateTime'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
-const statusOptions = ["OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"];
+const statusOptions = [
+  'OPEN',
+  'INVESTIGATING',
+  'RESOLVED',
+  'CLOSED',
+]
 
 function getStatus(item) {
-  return String(item.status || "OPEN").toUpperCase();
+  return String(item.status || 'OPEN').toUpperCase()
 }
 
 function getSeverity(item) {
-  return String(item.severity || "MEDIUM").toUpperCase();
+  return String(item.severity || 'MEDIUM').toUpperCase()
 }
 
 function getDescription(item) {
   return (
-    item.description || item.title || item.message || "No description available"
-  );
+    item.description ||
+    item.title ||
+    item.message ||
+    'No description available'
+  )
 }
 
 function getInvestigationReport(item) {
-  const report = item?.investigationReport || item?.investigation_report || "";
+  const report =
+    item?.investigationReport ||
+    item?.investigation_report ||
+    ''
 
-  if (typeof report === "string") return report;
+  if (typeof report === 'string') return report
 
-  if (report && typeof report === "object") {
+  if (report && typeof report === 'object') {
     return (
       report.report ||
       report.investigationReport ||
       JSON.stringify(report, null, 2)
-    );
+    )
   }
 
-  return "";
+  return ''
 }
 
 function normalizeMarkdown(value) {
-  return String(value || "")
-    .replace(/\\([#*_])/g, "$1")
-    .replace(/\r\n/g, "\n")
-    .replace(/[ \t]+(?=#{1,6}\s)/g, "\n\n")
-    .trim();
+  return String(value || '')
+    .replace(/\\([#*_])/g, '$1')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+(?=#{1,6}\s)/g, '\n\n')
+    .trim()
 }
 
 function formatDate(value) {
-  return value ? formatDateTime(value) : "ΓÇö";
+  return value ? formatDateTime(value) : '—'
 }
 
 const markdownComponents = {
@@ -75,19 +86,29 @@ const markdownComponents = {
     </h1>
   ),
   h2: ({ children }) => (
-    <h2 className="mb-3 mt-7 text-xl font-bold text-violet-300">{children}</h2>
+    <h2 className="mb-3 mt-7 text-xl font-bold text-violet-300">
+      {children}
+    </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="mb-3 mt-6 text-base font-bold text-cyan-300">{children}</h3>
+    <h3 className="mb-3 mt-6 text-base font-bold text-cyan-300">
+      {children}
+    </h3>
   ),
   h4: ({ children }) => (
-    <h4 className="mb-2 mt-5 text-sm font-bold text-violet-300">{children}</h4>
+    <h4 className="mb-2 mt-5 text-sm font-bold text-violet-300">
+      {children}
+    </h4>
   ),
   p: ({ children }) => (
-    <p className="mb-4 text-sm leading-7 text-slate-300">{children}</p>
+    <p className="mb-4 text-sm leading-7 text-slate-300">
+      {children}
+    </p>
   ),
   strong: ({ children }) => (
-    <strong className="font-semibold text-white">{children}</strong>
+    <strong className="font-semibold text-white">
+      {children}
+    </strong>
   ),
   ul: ({ children }) => (
     <ul className="mb-5 ml-5 list-disc space-y-3 text-sm leading-7 text-slate-300 marker:text-violet-400">
@@ -99,7 +120,9 @@ const markdownComponents = {
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="pl-1">{children}</li>,
+  li: ({ children }) => (
+    <li className="pl-1">{children}</li>
+  ),
   blockquote: ({ children }) => (
     <blockquote className="my-5 border-l-4 border-violet-500 bg-violet-500/5 py-3 pl-4 text-slate-300">
       {children}
@@ -128,7 +151,9 @@ const markdownComponents = {
   ),
   table: ({ children }) => (
     <div className="mb-5 overflow-x-auto rounded-xl border border-slate-700">
-      <table className="w-full text-left text-sm">{children}</table>
+      <table className="w-full text-left text-sm">
+        {children}
+      </table>
     </div>
   ),
   th: ({ children }) => (
@@ -141,149 +166,200 @@ const markdownComponents = {
       {children}
     </td>
   ),
-};
+}
 
 export default function IncidentsPage() {
-  const [incidents, setIncidents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [severityFilter, setSeverityFilter] = useState("ALL");
-  const [selected, setSelected] = useState(null);
+  const [incidents, setIncidents] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [severityFilter, setSeverityFilter] = useState('ALL')
+  const [selected, setSelected] = useState(null)
 
-  const [investigating, setInvestigating] = useState(false);
-  const [investigatingId, setInvestigatingId] = useState(null);
+  const [investigating, setInvestigating] = useState(false)
+  const [investigatingId, setInvestigatingId] = useState(null)
 
-  const [updating, setUpdating] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  // Manual incident creation and AI severity review state
-  const [creating, setCreating] = useState(false);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [applications, setApplications] = useState([]);
-  const [applicationsLoading, setApplicationsLoading] = useState(true);
-  const [applicationsError, setApplicationsError] = useState("");
-  const [classifying, setClassifying] = useState(false);
-  const [severityPrediction, setSeverityPrediction] = useState(null);
+  const [updating, setUpdating] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [registeredApps, setRegisteredApps] = useState([])
+  const [appsLoading, setAppsLoading] = useState(true)
+  const [appsError, setAppsError] = useState('')
   const [newIncident, setNewIncident] = useState({
-    applicationId: "",
-    title: "",
-    description: "",
-    errorMessage: "",
-    predictedSeverity: "",
-    severity: "MEDIUM",
-    status: "OPEN",
-  });
+    applicationId: '',
+    title: '',
+    description: '',
+    errorMessage: '',
+    severity: 'MEDIUM'
+  })
+
+  const [predictingSeverity, setPredictingSeverity] = useState(false)
+  const [severityPrediction, setSeverityPrediction] = useState(null)
+  const [predictionError, setPredictionError] = useState('')
+
+  const activePrediction =
+    severityPrediction &&
+    severityPrediction.applicationId === newIncident.applicationId &&
+    severityPrediction.message === newIncident.errorMessage.trim()
+      ? severityPrediction
+      : null
 
   const loadIncidents = useCallback(async (showLoader = true) => {
-    if (showLoader) setLoading(true);
+    if (showLoader) setLoading(true)
 
     try {
-      const response = await authFetch(`${API_BASE}/api/incidents`);
+      const response = await authFetch(`${API_BASE}/api/incidents`)
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new Error(`HTTP ${response.status}`)
       }
 
-      const data = await response.json();
+      const data = await response.json()
 
       const records = Array.isArray(data)
         ? data
-        : data.content || data.incidents || data.data || [];
+        : data.content || data.incidents || data.data || []
 
-      setIncidents(records);
+      setIncidents(records)
 
-      setSelected((previous) => {
-        if (!previous) return null;
+      setSelected(previous => {
+        if (!previous) return null
 
         return (
-          records.find((item) => String(item.id) === String(previous.id)) ||
-          null
-        );
-      });
+          records.find(
+            item => String(item.id) === String(previous.id)
+          ) || null
+        )
+      })
 
-      setError("");
+      setError('')
     } catch (err) {
-      setError(`Unable to retrieve incidents: ${err.message}`);
+      setError(`Unable to retrieve incidents: ${err.message}`)
     } finally {
-      if (showLoader) setLoading(false);
+      if (showLoader) setLoading(false)
     }
-  }, []);
+  }, [])
 
-  // Load only applications visible to the authenticated user's workspace.
   useEffect(() => {
-    let active = true;
+    if (!showCreateForm) return
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    setAppsLoading(true)
+    setAppsError('')
+    setSeverityPrediction(null)
+    setPredictionError('')
 
     const loadApplications = async () => {
-      setApplicationsLoading(true);
-      setApplicationsError("");
       try {
-        const response = await authFetch(`${API_BASE}/api/applications`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        if (!Array.isArray(data)) throw new Error("Unexpected applications response");
-        if (active) setApplications(data.filter((application) => application.active));
+        const response = await authFetch(
+          `${API_BASE}/api/applications`,
+          { signal: controller.signal }
+        )
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+
+        const data = await response.json()
+        const records = Array.isArray(data) ? data : data.applications
+
+        if (!Array.isArray(records)) {
+          throw new Error('Invalid application response')
+        }
+
+        const activeApps = records.filter(app => app.active === true)
+
+        if (cancelled) return
+
+        setRegisteredApps(activeApps)
+
+        setNewIncident(previous => ({
+          ...previous,
+          applicationId: activeApps.some(
+            app => String(app.id) === previous.applicationId
+          )
+            ? previous.applicationId
+            : activeApps.length === 1
+              ? String(activeApps[0].id)
+              : ''
+        }))
       } catch (err) {
-        if (active) setApplicationsError(err.message);
+        if (!cancelled) {
+          setRegisteredApps([])
+          setNewIncident(previous => ({
+            ...previous,
+            applicationId: ''
+          }))
+          setAppsError(`Unable to load applications: ${err.message}`)
+        }
       } finally {
-        if (active) setApplicationsLoading(false);
+        if (!cancelled) setAppsLoading(false)
       }
-    };
-
-    loadApplications();
-    return () => { active = false; };
-  }, []);
-
-  // Ask the existing Java-to-Python integration for a severity suggestion.
-  const classifyIncident = async () => {
-    if (classifying) return;
-    const application = applications.find(
-      (item) => String(item.id) === String(newIncident.applicationId),
-    );
-    if (!application) {
-      setError("Select an active application first.");
-      return;
-    }
-    if (!newIncident.errorMessage.trim()) {
-      setError("Enter the error message before requesting an AI prediction.");
-      return;
     }
 
-    setClassifying(true);
-    setError("");
-    setNotice("");
+    loadApplications()
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [showCreateForm])
+
+  const predictIncidentSeverity = async () => {
+    if (predictingSeverity || creating || appsLoading || appsError) return
+
+    const applicationId = newIncident.applicationId
+    const message = newIncident.errorMessage.trim()
+
+    setPredictionError('')
+    setSeverityPrediction(null)
+
+    if (!applicationId || !message) {
+      setPredictionError('Select an application and enter an error message first.')
+      return
+    }
+
+    setPredictingSeverity(true)
+
     try {
-      const response = await authFetch(`${API_BASE}/api/ai/classify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          application: application.name,
-          message: newIncident.errorMessage.trim(),
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
+      const response = await authFetch(
+        `${API_BASE}/api/workspace/incidents/classify`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ applicationId, message })
+        }
+      )
+
+      const result = await response.json().catch(() => ({}))
+
       if (!response.ok) {
-        throw new Error(result.message || result.error || `Classification failed (HTTP ${response.status})`);
-      }
-      const predicted = String(result.predicted_severity || "").toUpperCase();
-      if (!["LOW", "MEDIUM", "HIGH", "CRITICAL"].includes(predicted)) {
-        throw new Error("The AI service did not return a valid severity.");
+        throw new Error(result.error || `Prediction failed (HTTP ${response.status})`)
       }
 
-      setNewIncident((previous) => ({
-        ...previous,
-        predictedSeverity: predicted,
-        severity: predicted,
-      }));
-      setSeverityPrediction(result);
-      setNotice("AI suggestion received. Review it and adjust the final severity if needed.");
+      if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(result.predicted_severity)) {
+        throw new Error('Invalid severity prediction received.')
+      }
+
+      setSeverityPrediction({
+        applicationId,
+        message,
+        severity: result.predicted_severity,
+        modelVersion: result.model_version
+      })
+
     } catch (err) {
-      setError(`Severity prediction failed: ${err.message}`);
+      setPredictionError(
+        `${err.message}. You can still select severity manually.`
+      )
     } finally {
-      setClassifying(false);
+      setPredictingSeverity(false)
     }
-  };
+  }
 
   // Create a manual incident in the authenticated workspace
   const createIncident = async (event) => {
@@ -306,9 +382,7 @@ export default function IncidentsPage() {
           title: newIncident.title.trim(),
           description: newIncident.description.trim(),
           errorMessage: newIncident.errorMessage.trim(),
-          predictedSeverity: newIncident.predictedSeverity,
           severity: newIncident.severity,
-          status: newIncident.status,
         }),
       });
 
@@ -325,14 +399,13 @@ export default function IncidentsPage() {
         title: "",
         description: "",
         errorMessage: "",
-        predictedSeverity: "",
         severity: "MEDIUM",
-        status: "OPEN",
       });
-      setSeverityPrediction(null);
-      setShowCreateForm(false);
 
-      setNotice(`Incident #${result.id} created successfully.`);
+      setSeverityPrediction(null)
+      setPredictionError('')
+      setShowCreateForm(false)
+      setNotice(`Incident #${result.id} created successfully.`)
 
       await loadIncidents(false);
     } catch (err) {
@@ -342,138 +415,143 @@ export default function IncidentsPage() {
     }
   };
 
+
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
-      loadIncidents();
-    }, 0);
+      loadIncidents()
+    }, 0)
 
     const interval = window.setInterval(() => {
-      loadIncidents(false);
-    }, 15000);
+      loadIncidents(false)
+    }, 15000)
 
     return () => {
-      window.clearTimeout(initialLoad);
-      window.clearInterval(interval);
-    };
-  }, [loadIncidents]);
+      window.clearTimeout(initialLoad)
+      window.clearInterval(interval)
+    }
+  }, [loadIncidents])
 
-  const investigateIncident = async (incident) => {
-    if (investigating) return;
+  const investigateIncident = async incident => {
+    if (investigating) return
 
-    setInvestigating(true);
-    setInvestigatingId(incident.id);
-    setError("");
-    setNotice("");
+    setInvestigating(true)
+    setInvestigatingId(incident.id)
+    setError('')
+    setNotice('')
 
     try {
       const response = await authFetch(
         `${API_BASE}/api/ai/investigate/${incident.id}`,
         {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
+            'Content-Type': 'application/json',
           },
-        },
-      );
+        }
+      )
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `HTTP ${response.status}`);
+        const message = await response.text()
+        throw new Error(message || `HTTP ${response.status}`)
       }
 
-      const result = await response.json();
+      const result = await response.json()
 
       if (
         result.investigation_status &&
-        result.investigation_status !== "COMPLETED"
+        result.investigation_status !== 'COMPLETED'
       ) {
-        throw new Error("AI investigation did not complete successfully.");
+        throw new Error('AI investigation did not complete successfully.')
       }
 
-      const refreshResponse = await authFetch(`${API_BASE}/api/incidents`);
+      const refreshResponse = await authFetch(
+        `${API_BASE}/api/incidents`
+      )
 
       if (!refreshResponse.ok) {
         throw new Error(
-          "Investigation completed, but refreshing incident records failed.",
-        );
+          'Investigation completed, but refreshing incident records failed.'
+        )
       }
 
-      const data = await refreshResponse.json();
+      const data = await refreshResponse.json()
 
       const records = Array.isArray(data)
         ? data
-        : data.content || data.incidents || data.data || [];
+        : data.content || data.incidents || data.data || []
 
-      setIncidents(records);
+      setIncidents(records)
 
       const updatedIncident = records.find(
-        (item) => String(item.id) === String(incident.id),
-      );
+        item => String(item.id) === String(incident.id)
+      )
 
       if (updatedIncident) {
-        setSelected(updatedIncident);
+        setSelected(updatedIncident)
       } else if (result.incident) {
-        setSelected(result.incident);
+        setSelected(result.incident)
       }
 
       setNotice(
-        `AI investigation completed successfully for Incident #${incident.id}. Report saved to the database.`,
-      );
+        `AI investigation completed successfully for Incident #${incident.id}. Report saved to the database.`
+      )
     } catch (err) {
-      setError(`AI investigation failed: ${err.message}`);
+      setError(`AI investigation failed: ${err.message}`)
     } finally {
-      setInvestigating(false);
-      setInvestigatingId(null);
+      setInvestigating(false)
+      setInvestigatingId(null)
     }
-  };
+  }
 
   const updateStatus = async (incident, newStatus) => {
-    if (updating || getStatus(incident) === newStatus) return;
+    if (updating || getStatus(incident) === newStatus) return
 
-    setUpdating(true);
-    setError("");
-    setNotice("");
+    setUpdating(true)
+    setError('')
+    setNotice('')
 
     try {
       const response = await authFetch(
         `${API_BASE}/api/incidents/${incident.id}/status`,
         {
-          method: "PATCH",
+          method: 'PATCH',
           headers: {
-            "Content-Type": "application/json",
+            'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             status: newStatus,
           }),
-        },
-      );
+        }
+      )
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `HTTP ${response.status}`);
+        const message = await response.text()
+        throw new Error(message || `HTTP ${response.status}`)
       }
 
-      const updatedIncident = await response.json();
+      const updatedIncident = await response.json()
 
-      setIncidents((previous) =>
-        previous.map((item) =>
-          String(item.id) === String(incident.id) ? updatedIncident : item,
-        ),
-      );
+      setIncidents(previous =>
+        previous.map(item =>
+          String(item.id) === String(incident.id)
+            ? updatedIncident
+            : item
+        )
+      )
 
-      setSelected(updatedIncident);
+      setSelected(updatedIncident)
 
       setNotice(
-        `Incident #${incident.id} successfully updated to ${newStatus}.`,
-      );
+        `Incident #${incident.id} successfully updated to ${newStatus}.`
+      )
     } catch (err) {
-      setError(`Status update failed: ${err.message}`);
+      setError(`Status update failed: ${err.message}`)
     } finally {
-      setUpdating(false);
+      setUpdating(false)
     }
-  };
+  }
 
-  const filtered = incidents.filter((item) => {
+  const filtered = incidents.filter(item => {
     const searchable = [
       item.id,
       item.application,
@@ -481,49 +559,49 @@ export default function IncidentsPage() {
       getSeverity(item),
       getStatus(item),
     ]
-      .join(" ")
-      .toLowerCase();
+      .join(' ')
+      .toLowerCase()
 
     return (
       searchable.includes(search.toLowerCase()) &&
-      (statusFilter === "ALL" || getStatus(item) === statusFilter) &&
-      (severityFilter === "ALL" || getSeverity(item) === severityFilter)
-    );
-  });
+      (statusFilter === 'ALL' || getStatus(item) === statusFilter) &&
+      (severityFilter === 'ALL' || getSeverity(item) === severityFilter)
+    )
+  })
 
   const openCount = incidents.filter(
-    (item) => getStatus(item) === "OPEN",
-  ).length;
+    item => getStatus(item) === 'OPEN'
+  ).length
 
   const investigatingCount = incidents.filter(
-    (item) => getStatus(item) === "INVESTIGATING",
-  ).length;
+    item => getStatus(item) === 'INVESTIGATING'
+  ).length
 
   const resolvedCount = incidents.filter(
-    (item) => getStatus(item) === "RESOLVED",
-  ).length;
+    item => getStatus(item) === 'RESOLVED'
+  ).length
 
   const closedCount = incidents.filter(
-    (item) => getStatus(item) === "CLOSED",
-  ).length;
+    item => getStatus(item) === 'CLOSED'
+  ).length
 
   const criticalCount = incidents.filter(
-    (item) => getSeverity(item) === "CRITICAL",
-  ).length;
+    item => getSeverity(item) === 'CRITICAL'
+  ).length
 
   const severityStyle = {
-    CRITICAL: "border-rose-500/30 bg-rose-500/10 text-rose-400",
-    HIGH: "border-orange-500/30 bg-orange-500/10 text-orange-400",
-    MEDIUM: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    LOW: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-  };
+    CRITICAL: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
+    HIGH: 'border-orange-500/30 bg-orange-500/10 text-orange-400',
+    MEDIUM: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    LOW: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+  }
 
   const statusStyle = {
-    OPEN: "border-rose-500/30 bg-rose-500/10 text-rose-400",
-    INVESTIGATING: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    RESOLVED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-    CLOSED: "border-slate-500/30 bg-slate-500/10 text-slate-400",
-  };
+    OPEN: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
+    INVESTIGATING: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    RESOLVED: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    CLOSED: 'border-slate-500/30 bg-slate-500/10 text-slate-400',
+  }
 
   return (
     <div className="space-y-7 pb-10">
@@ -539,30 +617,28 @@ export default function IncidentsPage() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            Monitor, investigate and manage application incidents from one
-            centralized command center.
+            Monitor, investigate and manage application incidents from one centralized command center.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-3">
           <button
-            type="button"
-            onClick={() => setShowCreateForm((visible) => !visible)}
+            onClick={() => setShowCreateForm(previous => !previous)}
             className="rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
           >
-            {showCreateForm ? "Close Form" : "+ Create Incident"}
+            {showCreateForm ? 'Close Form' : '+ Create Incident'}
           </button>
           <button
             onClick={() => loadIncidents()}
             disabled={loading}
             className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white transition hover:border-violet-500 disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
         </div>
+      </div>
 
-        </div>
       {error && (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
           {error}
@@ -588,44 +664,132 @@ export default function IncidentsPage() {
         </div>
 
         <form onSubmit={createIncident} className="space-y-4">
+
+          <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+            <label className="mb-2 block text-sm font-semibold text-violet-300">
+              AI Severity Intelligence
+            </label>
+
+            <p className="mb-3 text-xs text-slate-400">
+              Select an application below and provide the original error message
+              to receive an AI severity recommendation.
+            </p>
+
+            <textarea
+              rows={4}
+              maxLength={5000}
+              value={newIncident.errorMessage}
+              disabled={predictingSeverity || creating}
+              onChange={(event) => {
+                setSeverityPrediction(null)
+                setPredictionError('')
+                setNewIncident(previous => ({
+                  ...previous,
+                  errorMessage: event.target.value
+                }))
+              }}
+              placeholder="Example: Database connections repeatedly failing"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
+            />
+
+            <div className="mt-2 text-right text-xs text-slate-500">
+              {newIncident.errorMessage.length}/5000
+            </div>
+
+            <button
+              type="button"
+              onClick={predictIncidentSeverity}
+              disabled={
+                predictingSeverity ||
+                creating ||
+                appsLoading ||
+                  !!appsError ||
+                  !newIncident.applicationId ||
+                !newIncident.errorMessage.trim()
+              }
+              className="mt-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-300 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {predictingSeverity ? 'Analyzing severity...' : 'Predict Severity with AI'}
+            </button>
+
+            {predictionError && (
+              <p className="mt-3 text-sm text-amber-300">
+                {predictionError}
+              </p>
+            )}
+
+            {activePrediction && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                  AI Recommended Severity
+                </p>
+
+                <p className="mt-1 text-xl font-bold text-white">
+                  {activePrediction.severity}
+                </p>
+
+                {activePrediction.modelVersion != null && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    Model version: {activePrediction.modelVersion}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={creating}
+                  onClick={() => setNewIncident(previous => ({
+                    ...previous,
+                    severity: activePrediction.severity
+                  }))}
+                  className="mt-3 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Apply Recommended Severity
+                </button>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  You can override this recommendation using the severity selector.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
-                Application
-              </label>
+              <label className="mb-2 block text-sm text-slate-300">Select Application</label>
               <select
-                required
-                value={newIncident.applicationId}
-                disabled={applicationsLoading || applications.length === 0}
-                onChange={(event) => {
-                  setNewIncident((previous) => ({
-                    ...previous,
-                    applicationId: event.target.value,
-                    predictedSeverity: "",
-                  }));
-                  setSeverityPrediction(null);
-                }}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500 disabled:opacity-60"
-              >
-                <option value="">
-                  {applicationsLoading ? "Loading applications..." : "Select an application"}
-                </option>
-                {applications.map((application) => (
-                  <option key={application.id} value={String(application.id)}>
-                    {application.name}
+                  required
+                  disabled={appsLoading || !!appsError || predictingSeverity || creating || registeredApps.length === 0}
+                  value={newIncident.applicationId}
+                  onChange={(event) => {
+                    setSeverityPrediction(null)
+                    setPredictionError('')
+                    setNewIncident(previous => ({
+                      ...previous,
+                      applicationId: event.target.value
+                    }))
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500 disabled:opacity-50"
+                >
+                  <option value="">
+                    {appsLoading ? 'Loading applications...' : 'Select an application'}
                   </option>
-                ))}
-              </select>
-              {applicationsError && (
-                <p className="mt-2 text-xs text-rose-400">
-                  Could not load applications: {applicationsError}
-                </p>
-              )}
-              {!applicationsLoading && !applicationsError && applications.length === 0 && (
-                <p className="mt-2 text-xs text-amber-300">
-                  No active applications are available in this workspace.
-                </p>
-              )}
+
+                  {registeredApps.map(app => (
+                    <option key={app.id} value={String(app.id)}>
+                      {app.name}
+                    </option>
+                  ))}
+                </select>
+
+                {appsError && (
+                  <p className="mt-2 text-xs text-red-400">{appsError}</p>
+                )}
+
+                {!appsLoading && !appsError && registeredApps.length === 0 && (
+                  <p className="mt-2 text-xs text-amber-400">
+                    Register an active application from the Applications page first.
+                  </p>
+                )}
             </div>
 
             <div>
@@ -646,25 +810,6 @@ export default function IncidentsPage() {
                   <option key={value} value={value}>
                     {value}
                   </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm text-slate-300">
-                Initial Status
-              </label>
-              <select
-                value={newIncident.status}
-                onChange={(event) =>
-                  setNewIncident((previous) => ({
-                    ...previous,
-                    status: event.target.value,
-                  }))
-                }
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
-              >
-                {statusOptions.map((value) => (
-                  <option key={value} value={value}>{value}</option>
                 ))}
               </select>
             </div>
@@ -709,69 +854,17 @@ export default function IncidentsPage() {
             />
           </div>
 
-          <div>
-            <label className="mb-2 block text-sm text-slate-300">
-              Error Message
-            </label>
-            <textarea
-              required
-              rows={4}
-              maxLength={5000}
-              value={newIncident.errorMessage}
-              onChange={(event) => {
-                setNewIncident((previous) => ({
-                  ...previous,
-                  errorMessage: event.target.value,
-                  predictedSeverity: "",
-                }));
-                setSeverityPrediction(null);
-              }}
-              placeholder="Paste the error message or relevant log details..."
-              className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
-            />
-            <p className="mt-1 text-xs text-slate-500">
-              Up to 5,000 characters. This text is sent to the configured AI classifier.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={classifyIncident}
-                disabled={classifying || applicationsLoading || !newIncident.applicationId || !newIncident.errorMessage.trim()}
-                className="rounded-xl border border-violet-500 px-4 py-2 text-sm font-semibold text-violet-200 transition hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {classifying ? "Predicting..." : "Predict Severity with AI"}
-              </button>
-              {newIncident.predictedSeverity && (
-                <span className="text-sm text-slate-200">
-                  AI suggestion: <strong>{newIncident.predictedSeverity}</strong>
-                </span>
-              )}
-            </div>
-            {severityPrediction && (
-              <p className="mt-2 text-xs text-slate-400">
-                Model version {severityPrediction.model_version ?? "unknown"}.
-                {severityPrediction.confidence != null
-                  ? ` Indicative model probability: ${(Number(severityPrediction.confidence) * 100).toFixed(1)}%.`
-                  : ""}
-                {" "}This is a model estimate, not a certainty. Review the final severity below.
-              </p>
-            )}
-            <p className="mt-2 text-xs text-slate-400">
-              You can change the final severity above before creating the incident.
-            </p>
-          </div>
-
           <button
             type="submit"
             disabled={
-              creating ||
-              applicationsLoading ||
-              applications.length === 0 ||
-              !newIncident.applicationId
-            }
+                creating ||
+                predictingSeverity ||
+                appsLoading ||
+                !!appsError ||
+                !registeredApps.some(
+                  app => String(app.id) === newIncident.applicationId
+                )
+              }
             className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {creating ? "Creating Incident..." : "+ Create Incident"}
@@ -782,38 +875,13 @@ export default function IncidentsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
-          {
-            label: "TOTAL INCIDENTS",
-            value: incidents.length,
-            icon: Activity,
-            color: "text-violet-400",
-          },
-          {
-            label: "OPEN",
-            value: openCount,
-            icon: AlertTriangle,
-            color: "text-rose-400",
-          },
-          {
-            label: "INVESTIGATING",
-            value: investigatingCount,
-            icon: Clock3,
-            color: "text-amber-400",
-          },
-          {
-            label: "RESOLVED",
-            value: resolvedCount,
-            icon: CheckCircle2,
-            color: "text-emerald-400",
-          },
-          {
-            label: "CLOSED",
-            value: closedCount,
-            icon: Lock,
-            color: "text-slate-400",
-          },
-        ].map((card) => {
-          const Icon = card.icon;
+          { label: 'TOTAL INCIDENTS', value: incidents.length, icon: Activity, color: 'text-violet-400' },
+          { label: 'OPEN', value: openCount, icon: AlertTriangle, color: 'text-rose-400' },
+          { label: 'INVESTIGATING', value: investigatingCount, icon: Clock3, color: 'text-amber-400' },
+          { label: 'RESOLVED', value: resolvedCount, icon: CheckCircle2, color: 'text-emerald-400' },
+          { label: 'CLOSED', value: closedCount, icon: Lock, color: 'text-slate-400' },
+        ].map(card => {
+          const Icon = card.icon
 
           return (
             <div
@@ -831,15 +899,19 @@ export default function IncidentsPage() {
                 {card.value}
               </div>
             </div>
-          );
+          )
         })}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex items-center gap-2">
           <AlertTriangle size={18} className="text-rose-400" />
-          <span className="text-sm text-slate-300">Critical incidents</span>
-          <span className="font-bold text-rose-400">{criticalCount}</span>
+          <span className="text-sm text-slate-300">
+            Critical incidents
+          </span>
+          <span className="font-bold text-rose-400">
+            {criticalCount}
+          </span>
         </div>
 
         <span className="hidden h-5 w-px bg-slate-700 sm:block" />
@@ -851,7 +923,9 @@ export default function IncidentsPage() {
 
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80">
         <div className="border-b border-slate-800 p-5">
-          <h2 className="font-semibold text-white">Incident Register</h2>
+          <h2 className="font-semibold text-white">
+            Incident Register
+          </h2>
 
           <p className="mt-1 text-xs text-slate-400">
             Search, filter and manage incident lifecycle status.
@@ -863,7 +937,7 @@ export default function IncidentsPage() {
 
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={event => setSearch(event.target.value)}
                 placeholder="Search incidents, applications, descriptions..."
                 className="w-full bg-transparent py-3 text-sm text-white outline-none placeholder:text-slate-500"
               />
@@ -871,27 +945,23 @@ export default function IncidentsPage() {
 
             <select
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={event => setStatusFilter(event.target.value)}
               className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white"
             >
               <option value="ALL">All statuses</option>
-              {statusOptions.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
+              {statusOptions.map(value => (
+                <option key={value} value={value}>{value}</option>
               ))}
             </select>
 
             <select
               value={severityFilter}
-              onChange={(event) => setSeverityFilter(event.target.value)}
+              onChange={event => setSeverityFilter(event.target.value)}
               className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white"
             >
               <option value="ALL">All severities</option>
-              {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
+              {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(value => (
+                <option key={value} value={value}>{value}</option>
               ))}
             </select>
           </div>
@@ -911,44 +981,41 @@ export default function IncidentsPage() {
             </thead>
 
             <tbody className="divide-y divide-slate-800/80">
-              {filtered.map((item) => (
-                <tr key={item.id} className="transition hover:bg-white/[0.02]">
+              {filtered.map(item => (
+                <tr
+                  key={item.id}
+                  className="transition hover:bg-white/[0.02]"
+                >
                   <td className="px-5 py-4 font-semibold text-white">
                     #{item.id}
                   </td>
 
                   <td className="px-5 py-4 text-slate-300">
-                    {item.application || "ΓÇö"}
+                    {item.application || 'â€”'}
                   </td>
 
                   <td className="px-5 py-4">
-                    <span
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${severityStyle[getSeverity(item)] || severityStyle.MEDIUM}`}
-                    >
+                    <span className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${severityStyle[getSeverity(item)] || severityStyle.MEDIUM}`}>
                       {getSeverity(item)}
                     </span>
                   </td>
 
                   <td className="px-5 py-4">
-                    <span
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${statusStyle[getStatus(item)] || statusStyle.OPEN}`}
-                    >
+                    <span className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${statusStyle[getStatus(item)] || statusStyle.OPEN}`}>
                       {getStatus(item)}
                     </span>
                   </td>
 
                   <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-400">
-                    {formatDate(
-                      item.createdAt || item.created_at || item.timestamp,
-                    )}
+                    {formatDate(item.createdAt || item.created_at || item.timestamp)}
                   </td>
 
                   <td className="px-5 py-4">
                     <button
                       onClick={() => {
-                        setSelected(item);
-                        setError("");
-                        setNotice("");
+                        setSelected(item)
+                        setError('')
+                        setNotice('')
                       }}
                       className="flex items-center gap-1 text-violet-400 transition hover:text-violet-300"
                     >
@@ -960,10 +1027,7 @@ export default function IncidentsPage() {
 
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td
-                    colSpan="6"
-                    className="px-5 py-12 text-center text-slate-400"
-                  >
+                  <td colSpan="6" className="px-5 py-12 text-center text-slate-400">
                     No incidents match your filters.
                   </td>
                 </tr>
@@ -971,10 +1035,7 @@ export default function IncidentsPage() {
 
               {loading && (
                 <tr>
-                  <td
-                    colSpan="6"
-                    className="px-5 py-12 text-center text-slate-400"
-                  >
+                  <td colSpan="6" className="px-5 py-12 text-center text-slate-400">
                     Loading incidents...
                   </td>
                 </tr>
@@ -991,9 +1052,9 @@ export default function IncidentsPage() {
       {selected && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={(event) => {
+          onClick={event => {
             if (event.target === event.currentTarget && !investigating) {
-              setSelected(null);
+              setSelected(null)
             }
           }}
         >
@@ -1025,31 +1086,17 @@ export default function IncidentsPage() {
               </div>
 
               <p className="mt-2 text-sm font-semibold text-white">
-                {selected.application || "ΓÇö"}
+                {selected.application || 'â€”'}
               </p>
             </div>
 
             <div className="mt-5">
-              <p className="text-xs text-slate-500">DESCRIPTION</p>
+              <p className="text-xs text-slate-500">
+                DESCRIPTION
+              </p>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">
                 {getDescription(selected)}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <p className="text-xs text-slate-500">ERROR MESSAGE</p>
-
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-300">
-                {selected.errorMessage || selected.error_message || "Not provided"}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <p className="text-xs text-slate-500">AI-PREDICTED SEVERITY</p>
-
-              <p className="mt-2 text-sm font-semibold text-violet-300">
-                {selected.predictedSeverity || selected.predicted_severity || "Not recorded"}
               </p>
             </div>
 
@@ -1057,9 +1104,7 @@ export default function IncidentsPage() {
               <div className="rounded-xl border border-slate-800 p-4">
                 <p className="text-xs text-slate-500">SEVERITY</p>
 
-                <span
-                  className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${severityStyle[getSeverity(selected)] || severityStyle.MEDIUM}`}
-                >
+                <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${severityStyle[getSeverity(selected)] || severityStyle.MEDIUM}`}>
                   {getSeverity(selected)}
                 </span>
               </div>
@@ -1067,9 +1112,7 @@ export default function IncidentsPage() {
               <div className="rounded-xl border border-slate-800 p-4">
                 <p className="text-xs text-slate-500">CURRENT STATUS</p>
 
-                <span
-                  className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${statusStyle[getStatus(selected)] || statusStyle.OPEN}`}
-                >
+                <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${statusStyle[getStatus(selected)] || statusStyle.OPEN}`}>
                   {getStatus(selected)}
                 </span>
               </div>
@@ -1094,12 +1137,110 @@ export default function IncidentsPage() {
                 </p>
 
                 <p className="mt-2 text-sm text-slate-300">
-                  {formatDate(
-                    selected.investigatedAt || selected.investigated_at,
-                  )}
+                  {formatDate(selected.investigatedAt || selected.investigated_at)}
                 </p>
               </div>
             </div>
+
+            <section className="mt-6 rounded-2xl border border-violet-500/20 bg-violet-500/5 p-5">
+              <div className="flex items-center gap-2">
+                <BrainCircuit size={19} className="text-violet-400" />
+                <h3 className="text-sm font-semibold tracking-wide text-violet-300">
+                  AI SEVERITY ASSESSMENT
+                </h3>
+              </div>
+
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Stored machine learning recommendation compared with the current incident severity.
+              </p>
+
+              {(() => {
+                const allowed = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+
+                const prediction = String(
+                  selected.predictedSeverity ??
+                  selected.predicted_severity ??
+                  ''
+                ).trim().toUpperCase()
+
+                const finalSeverity = String(
+                  selected.severity ?? ''
+                ).trim().toUpperCase()
+
+                const hasPrediction = allowed.includes(prediction)
+                const hasFinalSeverity = allowed.includes(finalSeverity)
+
+                const originalError = String(
+                  selected.errorMessage ??
+                  selected.error_message ??
+                  ''
+                ).trim()
+
+                return (
+                  <>
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                        <p className="text-xs text-slate-400">
+                          AI Recommended Severity
+                        </p>
+
+                        <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${
+                          hasPrediction
+                            ? severityStyle[prediction]
+                            : 'border-slate-700 bg-slate-800 text-slate-400'
+                        }`}>
+                          {hasPrediction ? prediction : 'Not assessed'}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                        <p className="text-xs text-slate-400">
+                          Final Incident Severity
+                        </p>
+
+                        <span className={`mt-3 inline-block rounded-lg border px-3 py-1 text-xs font-bold ${
+                          hasFinalSeverity
+                            ? severityStyle[finalSeverity]
+                            : 'border-slate-700 bg-slate-800 text-slate-400'
+                        }`}>
+                          {hasFinalSeverity ? finalSeverity : 'Unavailable'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-xs leading-5">
+                      {!hasPrediction ? (
+                        <p className="text-slate-400">
+                          No stored ML severity recommendation is available for this incident.
+                        </p>
+                      ) : !hasFinalSeverity ? (
+                        <p className="text-slate-400">
+                          Final severity is unavailable for comparison.
+                        </p>
+                      ) : prediction === finalSeverity ? (
+                        <p className="text-emerald-400">
+                          Final severity matches the AI recommendation.
+                        </p>
+                      ) : (
+                        <p className="text-amber-300">
+                          Final severity differs from the AI recommendation.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4">
+                      <p className="text-xs font-semibold tracking-wide text-slate-400">
+                        ORIGINAL ERROR MESSAGE
+                      </p>
+
+                      <div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950/70 p-4 font-mono text-xs leading-6 text-slate-300">
+                        {originalError || 'No original error message recorded.'}
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+            </section>
 
             <div className="mt-7 border-t border-slate-800 pt-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1125,10 +1266,10 @@ export default function IncidentsPage() {
 
                   {investigating &&
                   String(investigatingId) === String(selected.id)
-                    ? "Investigating..."
+                    ? 'Investigating...'
                     : getInvestigationReport(selected)
-                      ? "Regenerate Report"
-                      : "Run AI Investigation"}
+                      ? 'Regenerate Report'
+                      : 'Run AI Investigation'}
                 </button>
               </div>
 
@@ -1136,8 +1277,7 @@ export default function IncidentsPage() {
                 String(investigatingId) === String(selected.id) && (
                   <div className="mt-4 flex items-center gap-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 text-sm text-violet-300">
                     <RefreshCw size={17} className="animate-spin" />
-                    AI agent is analyzing the incident. This may take a few
-                    minutes.
+                    AI agent is analyzing the incident. This may take a few minutes.
                   </div>
                 )}
 
@@ -1154,8 +1294,7 @@ export default function IncidentsPage() {
                       </p>
 
                       <p className="text-xs text-slate-500">
-                        Incident #{selected.id} ┬╖{" "}
-                        {selected.application || "Application"}
+                        Incident #{selected.id} Â· {selected.application || 'Application'}
                       </p>
                     </div>
                   </div>
@@ -1183,7 +1322,7 @@ export default function IncidentsPage() {
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
-                {statusOptions.map((status) => (
+                {statusOptions.map(status => (
                   <button
                     key={status}
                     disabled={updating || getStatus(selected) === status}
@@ -1206,5 +1345,5 @@ export default function IncidentsPage() {
         </div>
       )}
     </div>
-  );
+  )
 }

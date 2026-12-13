@@ -213,6 +213,7 @@ class IncidentServiceTest {
                 anyString(), anyString(), anyString()))
                 .thenReturn(Map.of(
                         "incident_status", "INVESTIGATED",
+                        "investigation_type", "GENERATIVE_AI",
                         "agent_report", "Database connection failure identified."
                 ));
 
@@ -234,7 +235,7 @@ class IncidentServiceTest {
                 "HIGH"
         );
 
-        verify(incidentRepository, times(2)).save(incident);
+        verify(incidentRepository, times(1)).save(incident);
     }
 
     // TEST 10: Reject failed AI investigation
@@ -259,9 +260,11 @@ class IncidentServiceTest {
                 () -> incidentService.investigateIncident(1L)
         );
 
-        assertEquals("INVESTIGATING", incident.getStatus());
+        assertEquals("OPEN", incident.getStatus());
+        assertNull(incident.getInvestigationReport());
+        assertNull(incident.getInvestigatedAt());
 
-        verify(incidentRepository, times(1)).save(incident);
+        verify(incidentRepository, never()).save(any(Incident.class));
     }
 
     // TEST 11: Reject empty AI investigation report
@@ -289,9 +292,11 @@ class IncidentServiceTest {
                 () -> incidentService.investigateIncident(1L)
         );
 
-        assertEquals("INVESTIGATING", incident.getStatus());
+        assertEquals("OPEN", incident.getStatus());
+        assertNull(incident.getInvestigationReport());
+        assertNull(incident.getInvestigatedAt());
 
-        verify(incidentRepository, times(1)).save(incident);
+        verify(incidentRepository, never()).save(any(Incident.class));
     }
 
     // TEST 12: Reject investigation of a closed incident
@@ -312,4 +317,247 @@ class IncidentServiceTest {
         verifyNoInteractions(pythonAiService);
         verify(incidentRepository, never()).save(any(Incident.class));
     }
+
+
+    private Incident reportTestIncident() {
+
+        Incident incident = new Incident();
+
+        incident.setApplication("V4 Test Application");
+        incident.setDescription("Database failure description");
+        incident.setSeverity("HIGH");
+        incident.setStatus("OPEN");
+
+        when(incidentRepository.findById(1L))
+                .thenReturn(Optional.of(incident));
+
+        return incident;
+    }
+
+    private void mockReport(String type, String report) {
+
+        when(pythonAiService.investigateIncident(
+                anyString(), anyString(), anyString()))
+                .thenReturn(Map.of(
+                        "incident_status", "INVESTIGATED",
+                        "investigation_type", type,
+                        "agent_report", report
+                ));
+    }
+
+    private void mockReportSave() {
+
+        when(incidentRepository.save(any(Incident.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void shouldSaveClearlyLabelledFallbackReport() {
+
+        Incident incident = reportTestIncident();
+
+        mockReport("RULE_BASED_FALLBACK", "Preliminary findings");
+        mockReportSave();
+
+        Incident result = incidentService.investigateIncident(1L);
+
+        assertEquals("INVESTIGATING", result.getStatus());
+
+        assertTrue(result.getInvestigationReport()
+                .contains("RULE-BASED FALLBACK REPORT"));
+
+        assertTrue(result.getInvestigationReport()
+                .contains("Preliminary findings"));
+
+        assertNotNull(result.getInvestigatedAt());
+        assertEquals("HIGH", result.getSeverity());
+
+        verify(incidentRepository).save(incident);
+    }
+
+    @Test
+    void shouldPreserveExistingReportDuringFallback() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setStatus("INVESTIGATING");
+        incident.setInvestigationReport("Existing AI report");
+
+        var previousTime = java.time.LocalDateTime.of(
+                2026, 12, 1, 10, 0
+        );
+
+        incident.setInvestigatedAt(previousTime);
+
+        mockReport("RULE_BASED_FALLBACK", "Fallback findings");
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> incidentService.investigateIncident(1L)
+        );
+
+        assertEquals("Existing AI report",
+                incident.getInvestigationReport());
+
+        assertEquals(previousTime, incident.getInvestigatedAt());
+        assertEquals("INVESTIGATING", incident.getStatus());
+        assertEquals("HIGH", incident.getSeverity());
+
+        verify(incidentRepository, never())
+                .save(any(Incident.class));
+    }
+
+    @Test
+    void shouldUpgradeFallbackToGenerativeReport() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setStatus("INVESTIGATING");
+
+        incident.setInvestigationReport(
+                "RULE-BASED FALLBACK REPORT"
+        );
+
+        mockReport("GENERATIVE_AI", "New Gemini report");
+        mockReportSave();
+
+        Incident result = incidentService.investigateIncident(1L);
+
+        assertEquals("New Gemini report",
+                result.getInvestigationReport());
+
+        assertEquals("HIGH", result.getSeverity());
+        assertNotNull(result.getInvestigatedAt());
+
+        verify(incidentRepository).save(incident);
+    }
+
+    @Test
+    void shouldRejectUnknownInvestigationType() {
+
+        Incident incident = reportTestIncident();
+
+        mockReport("UNKNOWN", "Unverified report");
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> incidentService.investigateIncident(1L)
+        );
+
+        assertEquals("OPEN", incident.getStatus());
+        assertNull(incident.getInvestigationReport());
+
+        verify(incidentRepository, never())
+                .save(any(Incident.class));
+    }
+
+    @Test
+    void shouldPreserveReportWhenProviderThrowsException() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setStatus("INVESTIGATING");
+        incident.setInvestigationReport("Original AI report");
+
+        var previousTime = java.time.LocalDateTime.of(
+                2026, 12, 1, 10, 0
+        );
+
+        incident.setInvestigatedAt(previousTime);
+
+        when(pythonAiService.investigateIncident(
+                anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalStateException(
+                        "Provider unavailable"
+                ));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> incidentService.investigateIncident(1L)
+        );
+
+        assertEquals("Original AI report",
+                incident.getInvestigationReport());
+
+        assertEquals(previousTime, incident.getInvestigatedAt());
+        assertEquals("INVESTIGATING", incident.getStatus());
+
+        verify(incidentRepository, never())
+                .save(any(Incident.class));
+    }
+
+    @Test
+    void shouldPrioritizeOriginalErrorMessage() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setErrorMessage("Original database timeout");
+
+        mockReport("GENERATIVE_AI", "Investigation findings");
+        mockReportSave();
+
+        incidentService.investigateIncident(1L);
+
+        verify(pythonAiService).investigateIncident(
+                "V4 Test Application",
+                "Original database timeout",
+                "HIGH"
+        );
+    }
+
+    @Test
+    void shouldPreserveReportWhenResponseIsInvalid() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setStatus("INVESTIGATING");
+        incident.setInvestigationReport("Existing valid report");
+
+        mockReport("GENERATIVE_AI", "   ");
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> incidentService.investigateIncident(1L)
+        );
+
+        assertEquals("Existing valid report",
+                incident.getInvestigationReport());
+
+        assertEquals("INVESTIGATING", incident.getStatus());
+
+        verify(incidentRepository, never())
+                .save(any(Incident.class));
+    }
+
+    @Test
+    void shouldReplaceReportAfterSuccessfulReinvestigation() {
+
+        Incident incident = reportTestIncident();
+
+        incident.setStatus("INVESTIGATING");
+        incident.setInvestigationReport("Old AI report");
+
+        var previousTime = java.time.LocalDateTime.of(
+                2026, 12, 1, 10, 0
+        );
+
+        incident.setInvestigatedAt(previousTime);
+
+        mockReport("GENERATIVE_AI", "Updated AI report");
+        mockReportSave();
+
+        Incident result = incidentService.investigateIncident(1L);
+
+        assertEquals("Updated AI report",
+                result.getInvestigationReport());
+
+        assertTrue(result.getInvestigatedAt()
+                .isAfter(previousTime));
+
+        assertEquals("HIGH", result.getSeverity());
+
+        verify(incidentRepository).save(incident);
+    }
+
+
 }

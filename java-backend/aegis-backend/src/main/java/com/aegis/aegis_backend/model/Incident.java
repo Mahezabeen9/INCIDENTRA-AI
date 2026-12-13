@@ -1,5 +1,7 @@
 package com.aegis.aegis_backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -86,6 +88,7 @@ public class Incident {
         this.application = application;
     }
 
+    @JsonIgnore
     public Application getApplicationEntity() {
         return applicationEntity;
     }

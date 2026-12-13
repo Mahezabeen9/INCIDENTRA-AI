@@ -1,3 +1,4 @@
+import './incidentra-demo.css'
 import {
   lazy,
   Suspense,
@@ -63,7 +64,11 @@ import {
 import { parseBackendDate, formatDateTime } from './utils/dateTime'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
-const CAMPUSCONNECT_DEMO_URL = import.meta.env.VITE_CAMPUSCONNECT_DEMO_URL || ''
+const CAMPUSCONNECT_DEMO_URL =
+  import.meta.env.VITE_CAMPUSCONNECT_DEMO_URL ||
+  (['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? `http://127.0.0.1:${window.location.port === '5175' ? '5176' : '5174'}`
+    : 'https://campusconnect-frontend-pmzs.onrender.com/')
 
 const navigation = [
   {
@@ -647,6 +652,285 @@ function LiveLogsPage() {
 /* APPLICATION REGISTRY                                                        */
 /* -------------------------------------------------------------------------- */
 
+
+function RegisteredApplications() {
+  const [registered, setRegistered] = useState([])
+  const [showForm, setShowForm] = useState(false)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [issuedKey, setIssuedKey] = useState('')
+
+  const loadRegistered = useCallback(async () => {
+    try {
+      const data = await fetchApi('/api/applications')
+      const rows = Array.isArray(data) ? data : data.applications
+      if (!Array.isArray(rows)) {
+        throw new Error('Unexpected application response.')
+      }
+      setRegistered(rows)
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load registered applications.')
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadRegistered, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadRegistered])
+
+  async function request(path, method, body) {
+    const response = await authFetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    })
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(data.message || data.detail || `HTTP ${response.status}`)
+    }
+
+    return data
+  }
+
+  async function registerApplication(event) {
+    event.preventDefault()
+    if (busy || !name.trim()) return
+
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setIssuedKey('')
+
+    try {
+      const data = await request('/api/applications', 'POST', {
+        name: name.trim()
+      })
+
+      setIssuedKey(data.apiKey || data.api_key || '')
+      setNotice('Application registered successfully.')
+      setName('')
+      setShowForm(false)
+      await loadRegistered()
+    } catch (err) {
+      setError(err.message || 'Registration failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rotateKey(id) {
+    if (busy) return
+    if (!window.confirm('Regenerate API key? The previous key will stop working.')) return
+
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setIssuedKey('')
+
+    try {
+      const data = await request(
+        `/api/applications/${id}/api-key`, 'PATCH'
+      )
+
+      setIssuedKey(data.apiKey || data.api_key || '')
+      setNotice('API key regenerated successfully.')
+      await loadRegistered()
+    } catch (err) {
+      setError(err.message || 'Key regeneration failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(issuedKey)
+      setNotice('API key copied securely.')
+    } catch {
+      setError('Clipboard unavailable. Copy the displayed key manually.')
+    }
+  }
+
+  return (
+    <section className="panel apps-panel" style={{ marginBottom: 24 }}>
+      <SectionTitle
+        title="Registered applications"
+        subtitle="Connect and manage applications in your own workspace."
+        action={
+          <button
+            className="primary-button"
+            disabled={busy}
+            onClick={() => setShowForm(!showForm)}
+          >
+            <Plus size={16} />
+            {showForm ? 'Cancel' : 'Add Application'}
+          </button>
+        }
+      />
+
+      {error && <div className="logs-alert">{error}</div>}
+
+      {notice && (
+        <p role="status" style={{ color: '#34d399', padding: 12 }}>
+          {notice}
+        </p>
+      )}
+
+      {showForm && (
+        <form
+          onSubmit={registerApplication}
+          style={{ display: 'grid', gap: 14, padding: 20 }}
+        >
+          <label htmlFor="registered-app-name">Application name</label>
+
+          <input
+            id="registered-app-name"
+            className="public-input"
+            value={name}
+            onChange={event => setName(event.target.value)}
+            placeholder="e.g. Payment Service"
+            maxLength={120}
+            required
+            disabled={busy}
+          />
+
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={busy || !name.trim()}
+          >
+            {busy ? 'Registering...' : 'Register Application'}
+          </button>
+        </form>
+      )}
+
+      {issuedKey && (
+        <div style={{
+          padding: 20,
+          margin: 16,
+          border: '1px solid #34d399',
+          borderRadius: 12
+        }}>
+          <h3>Your application API key</h3>
+
+          <p>
+            Save this key securely. It will not be displayed again
+            after closing this panel.
+          </p>
+
+          <input
+            className="public-input"
+            value={issuedKey}
+            readOnly
+            aria-label="Application API key"
+            style={{ width: '100%', margin: '12px 0' }}
+          />
+
+          <div className="welcome-actions">
+            <button className="primary-button" onClick={copyKey}>
+              Copy API Key
+            </button>
+
+            <button
+              className="secondary-button"
+              onClick={() => setIssuedKey('')}
+            >
+              Hide Key
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="apps-table-wrap">
+        <table className="apps-table">
+          <thead>
+            <tr>
+              <th>APPLICATION</th>
+              <th>APPLICATION ID</th>
+              <th>STATUS</th>
+              <th>MANAGEMENT</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {registered.map(app => {
+              const id = app.id ?? app.applicationId
+
+              return (
+                <tr key={id}>
+                  <td>{app.name ?? app.applicationName}</td>
+                  <td>#{id}</td>
+                  <td>
+                    {app.active === true
+                      ? 'Active'
+                      : app.active === false
+                        ? 'Inactive'
+                        : 'Registered'}
+                  </td>
+                  <td>
+                    <button
+                      className="secondary-button"
+                      disabled={busy || id == null}
+                      onClick={() => rotateKey(id)}
+                    >
+                      Regenerate Key
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+
+        {!registered.length && !error && (
+          <div className="empty-apps">
+            No registered applications. Add your first application
+            to start monitoring.
+          </div>
+        )}
+      </div>
+
+      <div style={{ padding: 20 }}>
+        <h3>Connect your application</h3>
+
+        <p style={{ margin: '10px 0' }}>
+          Send application events from your server using the following API.
+          Keep your API key in a server-side environment variable.
+        </p>
+
+        <pre style={{
+          padding: 16,
+          background: '#0b1020',
+          borderRadius: 10,
+          overflowX: 'auto',
+          whiteSpace: 'pre-wrap'
+        }}>
+{`POST ${API_BASE || window.location.origin}/api/ingest/logs
+Content-Type: application/json
+X-API-Key: YOUR_APPLICATION_API_KEY
+
+{
+  "level": "INFO",
+  "message": "Application connected successfully"
+}`}
+        </pre>
+
+        <p style={{ marginTop: 12 }}>
+          Never expose your application API key in public frontend code.
+        </p>
+      </div>
+    </section>
+  )
+}
+
 function ApplicationsPage() {
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
@@ -790,6 +1074,8 @@ function ApplicationsPage() {
           </button>
         </div>
       </div>
+
+      <RegisteredApplications />
 
       <div className="apps-summary">
         <div className="apps-summary-card">
@@ -987,6 +1273,68 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     () => Boolean(sessionStorage.getItem('incidentra_token'))
   )
+
+  const [profile, setProfile] = useState(null)
+  const [profileError, setProfileError] = useState(false)
+
+  useEffect(() => {
+    setProfile(null)
+    setProfileError(false)
+
+    if (!isAuthenticated || isPublicDemo) return
+
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    let active = true
+
+    async function loadProfile() {
+      try {
+        const response = await authFetch(`${API_BASE}/api/auth/me`, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        })
+
+        if (!response.ok) {
+          throw new Error('Profile unavailable')
+        }
+
+        const data = await response.json()
+
+        if (active) setProfile(data)
+      } catch {
+        if (active) setProfileError(true)
+      } finally {
+        clearTimeout(timeout)
+      }
+    }
+
+    loadProfile()
+
+    return () => {
+      active = false
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [isAuthenticated, isPublicDemo])
+
+  const displayUsername = profile?.username ||
+    (profileError ? 'Profile unavailable' : 'Loading...')
+
+  const displayWorkspace = profile?.workspaceName ||
+    (profileError ? 'Workspace unavailable' : 'Loading...')
+
+  const displayRole = profile?.role === 'ADMIN'
+    ? 'Administrator'
+    : profile?.role === 'USER' ? 'User' : 'Account'
+
+  const profileInitials = profile?.username
+    ? profile.username.slice(0, 2).toUpperCase()
+    : '?'
+
+  const workspaceInitial = profile?.workspaceName
+    ? profile.workspaceName.charAt(0).toUpperCase()
+    : '?'
+
   const [loginUsername, setLoginUsername] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
@@ -1155,6 +1503,8 @@ function App() {
     }
   }
   const handleLogout = () => {
+    setProfile(null)
+    setProfileError(false)
     sessionStorage.removeItem('incidentra_token')
     setIsAuthenticated(false)
     setOverview((previous) => ({ ...previous, loading: true }))
@@ -1328,9 +1678,22 @@ function App() {
   const aiRunning =
     String(overview.ai?.status || '').toUpperCase() === 'RUNNING'
 
-  const generativeAiAvailable =
-    overview.ai?.generative_ai?.available === true &&
-    overview.ai?.generative_ai?.model_installed === true
+  const generativeAiStatus = overview.ai?.generative_ai?.status ||
+    (overview.ai?.generative_ai?.available ? 'CONFIGURED' : 'UNKNOWN')
+
+  const generativeAiAvailable = isPublicDemo
+    ? overview.ai?.generative_ai?.available === true
+    : overview.ai?.generative_ai?.verified === true
+
+  const generativeAiLabel = generativeAiAvailable
+    ? 'Connected'
+    : ({
+        CONFIGURED: 'Configured',
+        UNAVAILABLE: 'Unavailable',
+        NOT_CONFIGURED: 'Not configured',
+        STALE: 'Verification expired',
+        UNKNOWN: 'Not confirmed',
+      }[generativeAiStatus] || 'Not confirmed')
 
   const criticalLogs = overview.logs.filter((log) =>
     ['CRITICAL', 'FATAL'].includes(log.level),
@@ -1760,10 +2123,10 @@ function App() {
         </div>
 
         <div className="workspace">
-          <div className="workspace-avatar">{isPublicDemo ? 'D' : 'N'}</div>
+          <div className="workspace-avatar">{isPublicDemo ? 'D' : workspaceInitial}</div>
           <div className="workspace-info">
             <span>{isPublicDemo ? 'Public Demo' : 'Workspace'}</span>
-            <strong>{isPublicDemo ? 'CampusConnect Demo' : 'Nexus Technologies'}</strong>
+            <strong>{isPublicDemo ? 'CampusConnect Demo' : displayWorkspace}</strong>
           </div>
           <ChevronDown size={16} />
         </div>
@@ -1831,7 +2194,7 @@ function App() {
                 {overview.ai?.generative_ai?.model || 'Generative AI'}
               </span>
               <span>
-                {generativeAiAvailable ? 'Connected' : 'Not confirmed'}
+                {generativeAiLabel}
               </span>
             </div>
           </div>
@@ -1856,10 +2219,10 @@ function App() {
           )}
 
           <div className="profile">
-            <div className="profile-avatar">{isPublicDemo ? 'DV' : 'AD'}</div>
+            <div className="profile-avatar">{isPublicDemo ? 'DV' : profileInitials}</div>
             <div className="profile-info">
-              <strong>{isPublicDemo ? 'Demo Visitor' : 'Admin User'}</strong>
-              <span>{isPublicDemo ? 'Read-only access' : 'Administrator'}</span>
+              <strong>{isPublicDemo ? 'Demo Visitor' : displayUsername}</strong>
+              <span>{isPublicDemo ? 'Read-only access' : displayRole}</span>
             </div>
             <MoreHorizontal size={19} />
           </div>
@@ -2011,7 +2374,81 @@ function App() {
                 </div>
               </div>
 
-              {/* SYSTEM OVERVIEW */}
+              {!isPublicDemo && (
+  <section className="incidentra-demo-card">
+    <div className="incidentra-demo-heading">
+      <div>
+        <div className="incidentra-demo-kicker">
+          LIVE DEMO & APPLICATION TESTING
+        </div>
+        <h2>Experience INCIDENTRA AI in action</h2>
+        <p>
+          Explore CampusConnect, our connected demonstration
+          application. Generate application logs, simulate failures
+          and observe intelligent incident management in real time.
+        </p>
+      </div>
+      <span className="incidentra-demo-badge">
+        INTERACTIVE DEMO
+      </span>
+    </div>
+
+    <div className="incidentra-demo-steps">
+      <div>
+        <span>01</span>
+        <strong>Launch CampusConnect</strong>
+        <p>Explore student modules to generate INFO logs.</p>
+      </div>
+      <div>
+        <span>02</span>
+        <strong>Simulate application failures</strong>
+        <p>
+          Try Attendance DB Failure, Payment Failure,
+          Repeated Login Failures or Library Service Failure.
+        </p>
+      </div>
+      <div>
+        <span>03</span>
+        <strong>Monitor and investigate</strong>
+        <p>
+          Return to INCIDENTRA AI to review logs,
+          detected anomalies and generated incidents.
+          Demo events must belong to your authorized workspace
+          to appear in workspace-scoped views.
+        </p>
+      </div>
+    </div>
+
+    <div className="incidentra-demo-actions">
+      <a
+        className="primary-button"
+        href={CAMPUSCONNECT_DEMO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Launch CampusConnect &#8599;
+      </a>
+      <button
+        className="secondary-button"
+        onClick={() => handleNavigation('Live Logs')}
+      >
+        View Live Logs
+      </button>
+      <button
+        className="secondary-button"
+        onClick={() => handleNavigation('Incidents')}
+      >
+        View Incidents
+      </button>
+    </div>
+
+    <div className="incidentra-demo-url">
+      Connected demo application: {CAMPUSCONNECT_DEMO_URL}
+    </div>
+  </section>
+)}
+
+{/* SYSTEM OVERVIEW */}
 
               <div className="overview-banner">
                 <div className="overview-main-icon">
@@ -2500,7 +2937,7 @@ function App() {
                         generativeAiAvailable ? '' : 'unavailable'
                       }`}
                     >
-                      {generativeAiAvailable ? 'ONLINE' : 'UNKNOWN'}
+                      {generativeAiAvailable ? 'ONLINE' : generativeAiStatus}
                     </span>
                   </div>
 
